@@ -51,12 +51,24 @@ export function attachGeminiProxy(server, { isAllowedOrigin }) {
   server.on("upgrade", (req, socket, head) => {
     const { pathname } = new URL(req.url, "http://localhost");
     if (pathname !== "/gemini" || !isAllowedOrigin(req)) return socket.destroy();
-    wss.handleUpgrade(req, socket, head, handleClient);
+    wss.handleUpgrade(req, socket, head, (client) => {
+      const apiKey = process.env.GEMINI_API_KEY;
+      relayGemini(client, {
+        apiKey,
+        openUpstream: () => new WebSocket(`${GEMINI_WS}?key=${encodeURIComponent(apiKey)}`),
+      });
+    });
   });
 }
 
-function handleClient(client) {
-  const apiKey = process.env.GEMINI_API_KEY;
+/**
+ * Relais d'un navigateur vers Gemini Live.
+ * openUpstream() ouvre une connexion vers Google (en test : un faux amont).
+ * - reprise transparente (goAway, coupure) jusqu'à MAX_RECONNECTS essais, audio en tampon
+ * - configuration refusée (1007/1008) → "error" au navigateur : la séance s'arrête
+ * - reprises épuisées → fermeture simple : le navigateur reconnecte avec une session neuve
+ */
+export function relayGemini(client, { apiKey, openUpstream }) {
   const send = (obj) => client.readyState === WebSocket.OPEN && client.send(JSON.stringify(obj));
 
   if (!apiKey) {
@@ -71,6 +83,7 @@ function handleClient(client) {
   let closed = false;
   let reconnects = 0;
   const pending = [];
+  const sockets = new Set(); // toutes les connexions ouvertes vers Google, fermées avec le client
 
   const sendAudio = (ws, chunk) =>
     ws.send(
@@ -81,8 +94,15 @@ function handleClient(client) {
       }),
     );
 
+  function giveUp(why) {
+    console.warn("⚠️  Gemini : reprise impossible, le navigateur va reconnecter :", why);
+    client.close();
+  }
+
   function connect() {
-    const ws = new WebSocket(`${GEMINI_WS}?key=${encodeURIComponent(apiKey)}`);
+    if (closed) return;
+    const ws = openUpstream();
+    sockets.add(ws);
     let replaced = false;
     if (!upstream) upstream = ws;
 
@@ -137,21 +157,24 @@ function handleClient(client) {
     });
 
     ws.on("close", (code, reason) => {
+      sockets.delete(ws);
       if (closed || ws.retired) return;
       const why = reason?.toString() || `code ${code}`;
       if (ws !== upstream) {
         // Connexion de remplacement qui a échoué avant setupComplete → nouvel essai.
         if (reconnects++ < MAX_RECONNECTS) setTimeout(connect, 500);
+        else giveUp(why);
         return;
       }
       ready = false; // l'audio est mis en tampon jusqu'à la prochaine connexion prête
       if (replaced) return; // ancienne connexion retirée après goAway, le remplaçant arrive
       console.warn("⚠️  Gemini fermé:", why);
       // 1007/1008 = configuration refusée (modèle, clé, instructions…) : inutile de réessayer
-      if (code === 1007 || code === 1008 || reconnects >= MAX_RECONNECTS) {
+      if (code === 1007 || code === 1008) {
         send({ type: "error", message: `Gemini: ${why}` });
         return client.close();
       }
+      if (reconnects >= MAX_RECONNECTS) return giveUp(why);
       reconnects += 1;
       send({ type: "reconnecting" });
       upstream = null;
@@ -188,6 +211,6 @@ function handleClient(client) {
 
   client.on("close", () => {
     closed = true;
-    upstream?.close();
+    sockets.forEach((ws) => ws.close());
   });
 }
