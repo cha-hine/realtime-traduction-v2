@@ -42,16 +42,22 @@ server/
   openai.js    sessions gpt-realtime-2.1 et gpt-realtime-translate
   gemini.js    relais WebSocket /gemini ⇄ Gemini Live (reprise de session automatique)
   prompt.js    instructions par défaut selon la langue
-  settings.js  validation des réglages reçus du navigateur
+  settings.js  validation des réglages reçus du navigateur (voir js/shared/reglages.js)
 public/
   prompteur.html, index.html, styles.css
-  js/main.js              interface, démarrage, reconnexion, rotation sans coupure
+  js/main.js              interface : panneau, statut, toasts, export
+  js/seance.js            Séance : démarrage, reconnexion, renouvellement sans coupure
+  js/reglages.js          réglages mémorisés et effet de chaque changement
+  js/shared/              code commun navigateur/serveur (validation, VAD OpenAI)
   js/audio.js             micro unique + niveau + PCM 16 kHz (Gemini)
   js/pcm-worklet.js       conversion audio pour Gemini
   js/transcript.js        segments, découpage en phrases, prompteur, historique
   js/providers/openai.js  OpenAI (WebRTC)
   js/providers/gemini.js  Gemini (WebSocket)
+test/                     npm test (node --test, sans dépendance)
 ```
+
+Vocabulaire du projet : [GLOSSARY.md](GLOSSARY.md).
 
 ## Sécurité
 

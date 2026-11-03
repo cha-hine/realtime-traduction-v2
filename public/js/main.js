@@ -3,16 +3,16 @@
  */
 import { Mic, listMicrophones } from "./audio.js";
 import { Seance } from "./seance.js";
+import { Reglages } from "./reglages.js";
 import { Transcript, PrompteurView, attachSimpleView, attachHistory } from "./transcript.js";
 import { OPENAI_TRANSLATE, OPENAI_REALTIME } from "./providers/openai.js";
 import { GEMINI } from "./providers/gemini.js";
 
 const IS_PROMPTEUR = document.body.classList.contains("prompteur");
-const STORAGE_KEY = "traduction-settings";
 
 // Moteurs, dans l'ordre du menu. Chacun décrit ses réglages (voir providers/openai.js).
 const MOTEURS = Object.fromEntries([OPENAI_TRANSLATE, OPENAI_REALTIME, GEMINI].map((m) => [m.id, m]));
-const moteur = () => MOTEURS[settings.provider] || OPENAI_REALTIME;
+const moteur = () => MOTEURS[reglages.values.provider] || OPENAI_REALTIME;
 
 const SOURCE_LABELS = {
   gujarati: "Gujarati (Khoja)",
@@ -22,29 +22,16 @@ const SOURCE_LABELS = {
   auto: "Automatique",
 };
 
-const DEFAULT_SETTINGS = {
-  provider: "openai-realtime",
-  sourceLang: "gujarati",
-  instructions: "", // vide = instructions par défaut du serveur
-  vad: { mode: "semantic", eagerness: "high", silenceMs: 400, prefixMs: 200, threshold: 0.5 },
-  noiseReduction: "",
-  browserProcessing: true,
-  scrollSpeed: 1.2,
-  catchUp: true,
-  micId: "",
-};
-
 // ==========================================
 // État
 // ==========================================
-const settings = loadSettings();
+const reglages = new Reglages({ storage: storageOrNull() });
 const transcript = new Transcript();
 let serverConfig = { providers: {} };
-let defaultInstructions = "";
 const seance = new Seance({
   transcript,
   createMic: () => new Mic({ onLevel }),
-  createMoteur: (ctx) => moteur().create({ ...ctx, settings: serverSettings() }),
+  createMoteur: (ctx) => moteur().create({ ...ctx, settings: reglages.toServer() }),
   onEvent: onSeanceEvent,
 });
 let sessionInfoTimer = null;
@@ -66,32 +53,12 @@ const el = {
   settingsHost: $("settingsHost"),
 };
 
-function loadSettings() {
+function storageOrNull() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    return { ...DEFAULT_SETTINGS, ...saved, vad: { ...DEFAULT_SETTINGS.vad, ...saved.vad } };
+    return localStorage;
   } catch {
-    return structuredClone(DEFAULT_SETTINGS);
+    return null; // stockage bloqué : réglages non mémorisés
   }
-}
-
-function saveSettings() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    /* stockage indisponible : réglages non mémorisés */
-  }
-}
-
-/** Réglages envoyés au serveur (validés là-bas). */
-function serverSettings() {
-  const custom = settings.instructions.trim();
-  return {
-    sourceLang: settings.sourceLang,
-    instructions: custom && custom !== defaultInstructions.trim() ? custom : "",
-    vad: settings.vad,
-    noiseReduction: settings.noiseReduction || null,
-  };
 }
 
 // ==========================================
@@ -104,8 +71,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (IS_PROMPTEUR) {
     new PrompteurView(transcript, el.subtitles, {
-      getSpeed: () => settings.scrollSpeed,
-      getCatchUp: () => settings.catchUp,
+      getSpeed: () => reglages.values.scrollSpeed,
+      getCatchUp: () => reglages.values.catchUp,
     });
   } else {
     attachSimpleView(transcript, el.subtitles, {
@@ -143,26 +110,19 @@ async function loadServerConfig() {
 }
 
 async function loadDefaultInstructions() {
-  const textarea = $("instructionsInput");
-  const wasDefault = !settings.instructions.trim() || settings.instructions.trim() === defaultInstructions.trim();
+  const { sourceLang } = reglages.values;
   try {
-    const res = await fetch(`/api/instructions?sourceLang=${encodeURIComponent(settings.sourceLang)}`);
-    defaultInstructions = (await res.json()).instructions;
+    const res = await fetch(`/api/instructions?sourceLang=${encodeURIComponent(sourceLang)}`);
+    reglages.setInstructionsParDefaut((await res.json()).instructions);
   } catch {
     return;
   }
-  if (wasDefault) {
-    settings.instructions = "";
-    textarea.value = defaultInstructions;
-  } else {
-    textarea.value = settings.instructions;
-  }
+  $("instructionsInput").value = reglages.instructionsAffichees();
   updateInstructionsBadge();
 }
 
 function updateInstructionsBadge() {
-  const custom = settings.instructions.trim() && settings.instructions.trim() !== defaultInstructions.trim();
-  $("instructionsBadge").textContent = custom ? "Personnalisées" : "Par défaut";
+  $("instructionsBadge").textContent = reglages.instructionsPersonnalisees() ? "Personnalisées" : "Par défaut";
 }
 
 // ==========================================
@@ -282,108 +242,77 @@ function renderSettingsPanel() {
   `;
 
   // Valeurs initiales
-  $("providerSelect").value = settings.provider;
-  $("sourceSelect").value = settings.sourceLang;
-  $("vadMode").value = settings.vad.mode;
-  $("vadEagerness").value = settings.vad.eagerness;
-  $("vadSilence").value = settings.vad.silenceMs;
-  $("vadPrefix").value = settings.vad.prefixMs;
-  $("noiseReduction").value = settings.noiseReduction;
-  $("browserProcessing").checked = settings.browserProcessing;
-  $("scrollSpeed").value = settings.scrollSpeed;
-  $("catchUp").checked = settings.catchUp;
+  $("providerSelect").value = reglages.values.provider;
+  $("sourceSelect").value = reglages.values.sourceLang;
+  $("vadMode").value = reglages.values.vad.mode;
+  $("vadEagerness").value = reglages.values.vad.eagerness;
+  $("vadSilence").value = reglages.values.vad.silenceMs;
+  $("vadPrefix").value = reglages.values.vad.prefixMs;
+  $("noiseReduction").value = reglages.values.noiseReduction;
+  $("browserProcessing").checked = reglages.values.browserProcessing;
+  $("scrollSpeed").value = reglages.values.scrollSpeed;
+  $("catchUp").checked = reglages.values.catchUp;
   refreshSettingsVisibility();
   updateScrollSpeedDisplay();
 
-  // Changements nécessitant une nouvelle session
-  const onSessionSetting = (fn) => (e) => {
-    fn(e);
-    saveSettings();
-    refreshSettingsVisibility();
-    markNeedsApply();
-  };
+  // Chaque contrôle ne fait qu'écrire son réglage : les effets sont gérés dans onReglage.
+  const bind = (id, chemin, read = (e) => e.target.value, event = "change") =>
+    $(id).addEventListener(event, (e) => reglages.set(chemin, read(e)));
+  const num = (e) => Number(e.target.value);
+  const checked = (e) => e.target.checked;
+  bind("providerSelect", "provider");
+  bind("sourceSelect", "sourceLang");
+  bind("noiseReduction", "noiseReduction");
+  bind("instructionsInput", "instructions", undefined, "input");
+  bind("vadMode", "vad.mode");
+  bind("vadEagerness", "vad.eagerness");
+  bind("vadSilence", "vad.silenceMs", num);
+  bind("vadPrefix", "vad.prefixMs", num);
+  bind("micSelect", "micId");
+  bind("browserProcessing", "browserProcessing", checked);
+  bind("scrollSpeed", "scrollSpeed", num, "input");
+  bind("catchUp", "catchUp", checked);
 
-  $("providerSelect").addEventListener("change", onSessionSetting((e) => (settings.provider = e.target.value)));
-  $("sourceSelect").addEventListener(
-    "change",
-    onSessionSetting((e) => {
-      settings.sourceLang = e.target.value;
-      loadDefaultInstructions();
-    }),
-  );
-  $("noiseReduction").addEventListener("change", onSessionSetting((e) => (settings.noiseReduction = e.target.value)));
-
-  let instructionsTimer = null;
-  $("instructionsInput").addEventListener("input", (e) => {
-    settings.instructions = e.target.value;
-    updateInstructionsBadge();
-    clearTimeout(instructionsTimer);
-    instructionsTimer = setTimeout(() => {
-      saveSettings();
-      markNeedsApply();
-    }, 400);
-  });
   $("instructionsReset").addEventListener("click", () => {
-    settings.instructions = "";
-    $("instructionsInput").value = defaultInstructions;
-    updateInstructionsBadge();
-    saveSettings();
-    markNeedsApply();
+    reglages.set("instructions", "");
+    $("instructionsInput").value = reglages.instructionsAffichees();
   });
-
-  // VAD : appliqué en direct pour OpenAI Realtime, au prochain démarrage pour Gemini
-  const onVad = (fn) => (e) => {
-    fn(e);
-    saveSettings();
-    refreshSettingsVisibility();
-    if (!seance.updateVad(settings.vad)) markNeedsApply();
-  };
-  $("vadMode").addEventListener("change", onVad((e) => (settings.vad.mode = e.target.value)));
-  $("vadEagerness").addEventListener("change", onVad((e) => (settings.vad.eagerness = e.target.value)));
-  $("vadSilence").addEventListener("change", onVad((e) => (settings.vad.silenceMs = Number(e.target.value))));
-  $("vadPrefix").addEventListener("change", onVad((e) => (settings.vad.prefixMs = Number(e.target.value))));
   $("vadSilence").addEventListener("input", (e) => ($("vadSilenceValue").textContent = e.target.value));
   $("vadPrefix").addEventListener("input", (e) => ($("vadPrefixValue").textContent = e.target.value));
-
   $("applyBtn").addEventListener("click", () => seance.renew("settings"));
-
-  // Micro
-  $("micSelect").addEventListener("change", async (e) => {
-    settings.micId = e.target.value;
-    saveSettings();
-    await reopenMic();
-  });
   $("micRefresh").addEventListener("click", () => refreshMicList(true));
-  $("browserProcessing").addEventListener("change", async (e) => {
-    settings.browserProcessing = e.target.checked;
-    saveSettings();
-    await reopenMic();
-  });
+  reglages.onChange(onReglage);
+}
 
-  // Défilement
-  $("scrollSpeed").addEventListener("input", (e) => {
-    settings.scrollSpeed = parseFloat(e.target.value) || 0;
-    updateScrollSpeedDisplay();
-    saveSettings();
-  });
-  $("catchUp").addEventListener("change", (e) => {
-    settings.catchUp = e.target.checked;
-    saveSettings();
-  });
+/** Effet d'un réglage modifié (voir reglages.js). */
+function onReglage(chemin, effet) {
+  if (chemin === "instructions") updateInstructionsBadge();
+  if (chemin === "sourceLang") loadDefaultInstructions();
+  if (chemin === "scrollSpeed") updateScrollSpeedDisplay();
+  if (effet === "session") {
+    refreshSettingsVisibility();
+    markNeedsApply();
+  } else if (effet === "vad") {
+    refreshSettingsVisibility();
+    // VAD : appliqué en direct si le moteur le permet, sinon à la prochaine session
+    if (!seance.updateVad(reglages.values.vad)) markNeedsApply();
+  } else if (effet === "micro") {
+    reopenMic();
+  }
 }
 
 function refreshSettingsVisibility() {
   // Un bloc est visible si le moteur accepte au moins un des réglages qu'il contient.
-  const { reglages, note, vadLive } = moteur();
-  const visibles = new Set(reglages(settings));
+  const { note, vadLive } = moteur();
+  const visibles = new Set(moteur().reglages(reglages.values));
   document.querySelectorAll("[data-setting]").forEach((node) => {
     node.hidden = !node.dataset.setting.split(" ").some((name) => visibles.has(name));
   });
   $("moteurNote").textContent = note || "";
   $("moteurNote").hidden = !note;
   $("vadStatus").textContent = vadLive ? "en direct" : "au démarrage";
-  $("vadSilenceValue").textContent = settings.vad.silenceMs;
-  $("vadPrefixValue").textContent = settings.vad.prefixMs;
+  $("vadSilenceValue").textContent = reglages.values.vad.silenceMs;
+  $("vadPrefixValue").textContent = reglages.values.vad.prefixMs;
 }
 
 function markNeedsApply() {
@@ -398,8 +327,8 @@ function clearNeedsApply() {
 }
 
 function updateScrollSpeedDisplay() {
-  const value = settings.scrollSpeed.toFixed(1);
-  $("scrollSpeed").value = settings.scrollSpeed;
+  const value = reglages.values.scrollSpeed.toFixed(1);
+  $("scrollSpeed").value = reglages.values.scrollSpeed;
   $("scrollSpeedValue").textContent = `${value} px/frame`;
   const mini = $("miniScrollValue");
   if (mini) mini.textContent = value;
@@ -415,9 +344,7 @@ function initScrollKeys() {
     if (e.key === "ArrowLeft" || e.key === "PageUp") delta = -0.1;
     if (!delta) return;
     e.preventDefault();
-    settings.scrollSpeed = Math.min(6, Math.max(0, Math.round((settings.scrollSpeed + delta) * 10) / 10));
-    updateScrollSpeedDisplay();
-    saveSettings();
+    reglages.set("scrollSpeed", reglages.values.scrollSpeed + delta);
   });
 }
 
@@ -461,7 +388,7 @@ async function refreshMicList(requestPermission = false) {
   );
   select.disabled = mics.length === 0;
   if (!mics.length) select.append(new Option("Aucun micro", ""));
-  if (mics.some((m) => m.deviceId === settings.micId)) select.value = settings.micId;
+  if (mics.some((m) => m.deviceId === reglages.values.micId)) select.value = reglages.values.micId;
 }
 
 async function reopenMic() {
@@ -494,7 +421,7 @@ function onLevel(level) {
 // ==========================================
 // Cycle de vie de la traduction (voir seance.js)
 // ==========================================
-const micOptions = () => ({ deviceId: settings.micId, processing: settings.browserProcessing });
+const micOptions = () => ({ deviceId: reglages.values.micId, processing: reglages.values.browserProcessing });
 
 async function start() {
   if (seance.running) return;
