@@ -4,17 +4,15 @@
 import { Mic, listMicrophones } from "./audio.js";
 import { Seance } from "./seance.js";
 import { Transcript, PrompteurView, attachSimpleView, attachHistory } from "./transcript.js";
-import { createOpenAIRealtime, createOpenAITranslate } from "./providers/openai.js";
-import { createGemini } from "./providers/gemini.js";
+import { OPENAI_TRANSLATE, OPENAI_REALTIME } from "./providers/openai.js";
+import { GEMINI } from "./providers/gemini.js";
 
 const IS_PROMPTEUR = document.body.classList.contains("prompteur");
 const STORAGE_KEY = "traduction-settings";
 
-const PROVIDERS = {
-  "openai-translate": { label: "OpenAI Translate (le plus rapide)", create: createOpenAITranslate },
-  "openai-realtime": { label: "OpenAI Realtime 2.1 (instructions)", create: createOpenAIRealtime },
-  gemini: { label: "Gemini Live (instructions)", create: createGemini },
-};
+// Moteurs, dans l'ordre du menu. Chacun décrit ses réglages (voir providers/openai.js).
+const MOTEURS = Object.fromEntries([OPENAI_TRANSLATE, OPENAI_REALTIME, GEMINI].map((m) => [m.id, m]));
+const moteur = () => MOTEURS[settings.provider] || OPENAI_REALTIME;
 
 const SOURCE_LABELS = {
   gujarati: "Gujarati (Khoja)",
@@ -46,7 +44,7 @@ let defaultInstructions = "";
 const seance = new Seance({
   transcript,
   createMic: () => new Mic({ onLevel }),
-  createMoteur: (ctx) => PROVIDERS[settings.provider].create({ ...ctx, settings: serverSettings() }),
+  createMoteur: (ctx) => moteur().create({ ...ctx, settings: serverSettings() }),
   onEvent: onSeanceEvent,
 });
 let sessionInfoTimer = null;
@@ -139,7 +137,7 @@ async function loadServerConfig() {
     const info = serverConfig.providers?.[option.value];
     if (info && !info.available) {
       option.disabled = true;
-      option.textContent = `${PROVIDERS[option.value].label} — clé manquante`;
+      option.textContent = `${MOTEURS[option.value].label} — clé manquante`;
     }
   }
 }
@@ -171,8 +169,8 @@ function updateInstructionsBadge() {
 // Panneau de réglages
 // ==========================================
 function renderSettingsPanel() {
-  const providerOptions = Object.entries(PROVIDERS)
-    .map(([value, p]) => `<option value="${value}">${p.label}</option>`)
+  const providerOptions = Object.values(MOTEURS)
+    .map((m) => `<option value="${m.id}">${m.label}</option>`)
     .join("");
   const sourceOptions = Object.entries(SOURCE_LABELS)
     .map(([value, label]) => `<option value="${value}">${label}</option>`)
@@ -185,18 +183,15 @@ function renderSettingsPanel() {
         <span class="vad-label">Fournisseur</span>
         <div class="vad-actions"><select class="vad-select" id="providerSelect">${providerOptions}</select></div>
       </div>
-      <div class="vad-row">
+      <div class="vad-row" data-setting="sourceLang">
         <span class="vad-label">Langue parlée</span>
         <div class="vad-actions"><select class="vad-select" id="sourceSelect">${sourceOptions}</select></div>
       </div>
-      <p class="settings-note" id="translateNote">
-        Traduit en continu, sans attendre les pauses. Ce modèle détecte la langue tout seul,
-        et n'accepte ni instructions ni réglages de découpage.
-      </p>
+      <p class="settings-note" id="moteurNote"></p>
       <button id="applyBtn" class="btn btn-secondary btn-small" hidden>↻ Appliquer maintenant (sans coupure)</button>
     </div>
 
-    <details class="vad-controls instructions-block" data-for="openai-realtime gemini">
+    <details class="vad-controls instructions-block" data-setting="instructions">
       <summary class="vad-header"><span>Instructions de traduction</span><span class="vad-status" id="instructionsBadge">Par défaut</span></summary>
       <textarea id="instructionsInput" class="instructions-input" rows="10" spellcheck="false"
         placeholder="Décrivez ce qu'il faut traduire : contexte, orateur, thème, termes à garder…"></textarea>
@@ -205,9 +200,9 @@ function renderSettingsPanel() {
       </div>
     </details>
 
-    <div class="vad-controls" data-for="openai-realtime gemini">
+    <div class="vad-controls" data-setting="vadMode vadEagerness vadSilence vadPrefix">
       <div class="vad-header"><span>Découpage des phrases (VAD)</span><span class="vad-status" id="vadStatus"></span></div>
-      <div class="vad-row" data-for="openai-realtime">
+      <div class="vad-row" data-setting="vadMode">
         <span class="vad-label">Mode</span>
         <div class="vad-actions">
           <select class="vad-select" id="vadMode">
@@ -216,7 +211,7 @@ function renderSettingsPanel() {
           </select>
         </div>
       </div>
-      <div class="vad-row" data-vad="semantic">
+      <div class="vad-row" data-setting="vadEagerness">
         <span class="vad-label">Réactivité</span>
         <div class="vad-actions">
           <select class="vad-select" id="vadEagerness">
@@ -227,14 +222,14 @@ function renderSettingsPanel() {
           </select>
         </div>
       </div>
-      <div class="vad-row" data-vad="server">
+      <div class="vad-row" data-setting="vadSilence">
         <span class="vad-label">Silence (ms)</span>
         <div class="vad-actions">
           <input class="vad-slider" id="vadSilence" type="range" min="200" max="1500" step="50" />
           <span class="vad-value" id="vadSilenceValue"></span>
         </div>
       </div>
-      <div class="vad-row" data-vad="server">
+      <div class="vad-row" data-setting="vadPrefix">
         <span class="vad-label">Préfixe (ms)</span>
         <div class="vad-actions">
           <input class="vad-slider" id="vadPrefix" type="range" min="0" max="1000" step="50" />
@@ -255,7 +250,7 @@ function renderSettingsPanel() {
       <div class="vad-header"><span>Traitement audio</span></div>
       <label class="check-row"><input type="checkbox" id="browserProcessing" />
         Filtrage du navigateur (à décocher si le son vient de la table de mixage)</label>
-      <div class="vad-row" data-for="openai-realtime openai-translate">
+      <div class="vad-row" data-setting="noiseReduction">
         <span class="vad-label">Réduction bruit OpenAI</span>
         <div class="vad-actions">
           <select class="vad-select" id="noiseReduction">
@@ -378,17 +373,15 @@ function renderSettingsPanel() {
 }
 
 function refreshSettingsVisibility() {
-  document.querySelectorAll("[data-for]").forEach((node) => {
-    node.hidden = !node.dataset.for.split(" ").includes(settings.provider);
+  // Un bloc est visible si le moteur accepte au moins un des réglages qu'il contient.
+  const { reglages, note, vadLive } = moteur();
+  const visibles = new Set(reglages(settings));
+  document.querySelectorAll("[data-setting]").forEach((node) => {
+    node.hidden = !node.dataset.setting.split(" ").some((name) => visibles.has(name));
   });
-  const vadMode = settings.provider === "gemini" ? "gemini" : settings.vad.mode;
-  document.querySelectorAll("[data-vad]").forEach((node) => {
-    // Gemini : réactivité (sensibilité de fin) + silence + préfixe
-    node.hidden = vadMode !== "gemini" && node.dataset.vad !== vadMode;
-  });
-  $("translateNote").hidden = settings.provider !== "openai-translate";
-  $("sourceSelect").closest(".vad-row").hidden = settings.provider === "openai-translate";
-  $("vadStatus").textContent = settings.provider === "gemini" ? "au démarrage" : "en direct";
+  $("moteurNote").textContent = note || "";
+  $("moteurNote").hidden = !note;
+  $("vadStatus").textContent = vadLive ? "en direct" : "au démarrage";
   $("vadSilenceValue").textContent = settings.vad.silenceMs;
   $("vadPrefixValue").textContent = settings.vad.prefixMs;
 }
@@ -518,7 +511,7 @@ function onSeanceEvent(type, data) {
       refreshMicList();
       clearNeedsApply();
       el.stopBtn.disabled = false;
-      updateStatus("connected", `Traduction active — ${PROVIDERS[settings.provider].label}`);
+      updateStatus("connected", `Traduction active — ${moteur().label}`);
       showToast("Traduction démarrée !", "success");
       break;
     case "reconnecting":

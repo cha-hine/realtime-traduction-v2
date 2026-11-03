@@ -1,11 +1,15 @@
 import { SentenceStreamer } from "../transcript.js";
+import { buildTurnDetection } from "../shared/turn-detection.js";
 
 /**
  * Fournisseurs OpenAI (WebRTC).
  *  - "translate" : gpt-realtime-translate, traduction continue sans attendre les pauses
  *  - "realtime"  : gpt-realtime-2.1 + instructions personnalisées, une traduction par segment
  *
- * Interface commune à tous les fournisseurs :
+ * Chaque moteur est décrit par un descripteur { id, label, create, reglages(settings), vadLive, note? } :
+ * reglages() liste les réglages du panneau qui s'appliquent à ce moteur.
+ *
+ * Interface commune à toutes les sessions (create(ctx)) :
  *   connect() → Promise (résolue quand la traduction est prête)
  *   detachAudio()  : coupe l'envoi du micro (rotation de session sans doublon)
  *   replaceTrack(track) : changement de micro à chaud
@@ -17,19 +21,6 @@ import { SentenceStreamer } from "../transcript.js";
 const CONNECT_TIMEOUT_MS = 15000;
 const SESSION_RENEW_MS = 55 * 60 * 1000; // sessions OpenAI limitées à 60 min
 const CONTEXT_ITEMS = 6; // traductions précédentes données comme contexte
-
-export function buildTurnDetection(vad) {
-  const common = { create_response: false, interrupt_response: false };
-  return vad.mode === "server"
-    ? {
-        type: "server_vad",
-        threshold: vad.threshold,
-        prefix_padding_ms: vad.prefixMs,
-        silence_duration_ms: vad.silenceMs,
-        ...common,
-      }
-    : { type: "semantic_vad", eagerness: vad.eagerness, ...common };
-}
 
 class OpenAIWebRTC {
   constructor(mode, ctx) {
@@ -273,5 +264,25 @@ class OpenAITranslate extends OpenAIWebRTC {
   }
 }
 
-export const createOpenAIRealtime = (ctx) => new OpenAIRealtime(ctx);
-export const createOpenAITranslate = (ctx) => new OpenAITranslate(ctx);
+export const OPENAI_TRANSLATE = {
+  id: "openai-translate",
+  label: "OpenAI Translate (le plus rapide)",
+  create: (ctx) => new OpenAITranslate(ctx),
+  reglages: () => ["noiseReduction"],
+  vadLive: false,
+  note: "Traduit en continu, sans attendre les pauses. Ce modèle détecte la langue tout seul, et n'accepte ni instructions ni réglages de découpage.",
+};
+
+export const OPENAI_REALTIME = {
+  id: "openai-realtime",
+  label: "OpenAI Realtime 2.1 (instructions)",
+  create: (ctx) => new OpenAIRealtime(ctx),
+  reglages: ({ vad }) => [
+    "sourceLang",
+    "instructions",
+    "vadMode",
+    ...(vad.mode === "server" ? ["vadSilence", "vadPrefix"] : ["vadEagerness"]),
+    "noiseReduction",
+  ],
+  vadLive: true,
+};

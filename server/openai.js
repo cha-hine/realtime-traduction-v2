@@ -1,29 +1,11 @@
+import { buildTurnDetection } from "../public/js/shared/turn-detection.js";
+
 const OPENAI_API = "https://api.openai.com/v1";
 
 export const OPENAI_REALTIME_MODEL =
   process.env.OPENAI_REALTIME_MODEL || "gpt-realtime-2.1";
 export const OPENAI_TRANSLATE_MODEL =
   process.env.OPENAI_TRANSLATE_MODEL || "gpt-realtime-translate";
-
-/**
- * Détection de fin de phrase (VAD) pour gpt-realtime.
- * create_response:false → le serveur ne lance PAS de réponse automatique :
- * c'est le client qui demande une traduction hors conversation par segment.
- * interrupt_response:false → une reprise de parole n'annule pas la traduction en cours.
- */
-export function buildTurnDetection(vad) {
-  const common = { create_response: false, interrupt_response: false };
-  if (vad.mode === "server") {
-    return {
-      type: "server_vad",
-      threshold: vad.threshold,
-      prefix_padding_ms: vad.prefixMs,
-      silence_duration_ms: vad.silenceMs,
-      ...common,
-    };
-  }
-  return { type: "semantic_vad", eagerness: vad.eagerness, ...common };
-}
 
 function realtimeSession({ instructions, vad, noiseReduction }) {
   return {

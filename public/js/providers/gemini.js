@@ -92,4 +92,11 @@ class GeminiLive {
   }
 }
 
-export const createGemini = (ctx) => new GeminiLive(ctx);
+export const GEMINI = {
+  id: "gemini",
+  label: "Gemini Live (instructions)",
+  create: (ctx) => new GeminiLive(ctx),
+  // Gemini : réactivité (sensibilité de fin) + silence + préfixe, sans choix de mode
+  reglages: () => ["sourceLang", "instructions", "vadEagerness", "vadSilence", "vadPrefix"],
+  vadLive: false,
+};
