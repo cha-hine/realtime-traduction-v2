@@ -2,20 +2,18 @@
  * Traduction temps réel — orchestration (prompteur.html et index.html).
  */
 import { Mic, listMicrophones } from "./audio.js";
+import { Seance } from "./seance.js";
 import { Transcript, PrompteurView, attachSimpleView, attachHistory } from "./transcript.js";
 import { createOpenAIRealtime, createOpenAITranslate } from "./providers/openai.js";
 import { createGemini } from "./providers/gemini.js";
 
 const IS_PROMPTEUR = document.body.classList.contains("prompteur");
-const SESSION_ROTATION_MS = 55 * 60 * 1000; // sessions OpenAI limitées à 60 min
-const ROTATION_GRACE_MS = 5000; // l'ancienne session finit ses phrases avant fermeture
-const MAX_RECONNECT_ATTEMPTS = 8;
 const STORAGE_KEY = "traduction-settings";
 
 const PROVIDERS = {
-  "openai-translate": { label: "OpenAI Translate (le plus rapide)", create: createOpenAITranslate, rotate: true },
-  "openai-realtime": { label: "OpenAI Realtime 2.1 (instructions)", create: createOpenAIRealtime, rotate: true },
-  gemini: { label: "Gemini Live (instructions)", create: createGemini, rotate: false },
+  "openai-translate": { label: "OpenAI Translate (le plus rapide)", create: createOpenAITranslate },
+  "openai-realtime": { label: "OpenAI Realtime 2.1 (instructions)", create: createOpenAIRealtime },
+  gemini: { label: "Gemini Live (instructions)", create: createGemini },
 };
 
 const SOURCE_LABELS = {
@@ -45,12 +43,12 @@ const settings = loadSettings();
 const transcript = new Transcript();
 let serverConfig = { providers: {} };
 let defaultInstructions = "";
-let mic = null;
-let provider = null;
-let running = false;
-let reconnecting = false;
-let rotationTimer = null;
-let rotationDueAt = 0;
+const seance = new Seance({
+  transcript,
+  createMic: () => new Mic({ onLevel }),
+  createMoteur: (ctx) => PROVIDERS[settings.provider].create({ ...ctx, settings: serverSettings() }),
+  onEvent: onSeanceEvent,
+});
 let sessionInfoTimer = null;
 const finalTimes = [];
 // ?debug dans l'URL : accès console à la transcription (tests d'affichage sans micro)
@@ -113,14 +111,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   } else {
     attachSimpleView(transcript, el.subtitles, {
-      emptyText: () => (running ? "En attente de parole..." : 'Cliquez sur "Démarrer" pour commencer'),
+      emptyText: () => (seance.running ? "En attente de parole..." : 'Cliquez sur "Démarrer" pour commencer'),
     });
   }
   attachHistory(transcript, el.historyContent, formatTime);
   transcript.subscribe((type) => type === "final" && countSegment());
 
   el.startBtn.addEventListener("click", start);
-  el.stopBtn.addEventListener("click", () => stop());
+  el.stopBtn.addEventListener("click", () => seance.stop());
   el.exportBtn?.addEventListener("click", exportHistory);
 
   updateStatus("disconnected", "Prêt à démarrer");
@@ -343,8 +341,7 @@ function renderSettingsPanel() {
     fn(e);
     saveSettings();
     refreshSettingsVisibility();
-    if (running && provider?.updateVad) provider.updateVad(settings.vad);
-    else markNeedsApply();
+    if (!seance.updateVad(settings.vad)) markNeedsApply();
   };
   $("vadMode").addEventListener("change", onVad((e) => (settings.vad.mode = e.target.value)));
   $("vadEagerness").addEventListener("change", onVad((e) => (settings.vad.eagerness = e.target.value)));
@@ -353,7 +350,7 @@ function renderSettingsPanel() {
   $("vadSilence").addEventListener("input", (e) => ($("vadSilenceValue").textContent = e.target.value));
   $("vadPrefix").addEventListener("input", (e) => ($("vadPrefixValue").textContent = e.target.value));
 
-  $("applyBtn").addEventListener("click", () => rotate("réglages appliqués"));
+  $("applyBtn").addEventListener("click", () => seance.renew("settings"));
 
   // Micro
   $("micSelect").addEventListener("change", async (e) => {
@@ -397,7 +394,7 @@ function refreshSettingsVisibility() {
 }
 
 function markNeedsApply() {
-  if (!running) return;
+  if (!seance.running) return;
   $("applyBtn").hidden = false;
   $("applyHint").textContent = "modifié";
 }
@@ -456,7 +453,7 @@ async function refreshMicList(requestPermission = false) {
     select.disabled = true;
     return;
   }
-  if (requestPermission && !mic) {
+  if (requestPermission && !seance.running) {
     try {
       const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
       tmp.getTracks().forEach((t) => t.stop());
@@ -475,11 +472,8 @@ async function refreshMicList(requestPermission = false) {
 }
 
 async function reopenMic() {
-  if (!mic) return;
   try {
-    const track = await mic.open({ deviceId: settings.micId, processing: settings.browserProcessing });
-    await provider?.replaceTrack(track);
-    showToast("Micro changé", "success");
+    if (await seance.changeMic(micOptions())) showToast("Micro changé", "success");
   } catch (error) {
     showToast(`Micro : ${error.message}`, "error");
   }
@@ -505,164 +499,105 @@ function onLevel(level) {
 }
 
 // ==========================================
-// Cycle de vie de la traduction
+// Cycle de vie de la traduction (voir seance.js)
 // ==========================================
-function makeProvider() {
-  const ctx = {
-    mic,
-    transcript,
-    settings: serverSettings(),
-    onSpeech: (speaking) => $("speechDot")?.classList.toggle("active", speaking),
-    onLatency: (ms) => ($("statLatency").textContent = `${Math.round(ms)} ms`),
-    onStatus: (text) => updateStatus("connected", text),
-    onError: (message, { rateLimit, fatal } = {}) => {
-      if (instance !== provider) return;
-      if (rateLimit) {
-        stop();
-        showRateLimitAlert();
-      } else if (fatal) {
-        stop();
-        updateStatus("error", "Erreur");
-        showToast(message, "error", 8000);
-      } else {
-        showToast(`Erreur : ${message}`, "error");
-      }
-    },
-    onClosed: (reason) => {
-      if (instance === provider && running) reconnect(reason);
-    },
-  };
-  const instance = PROVIDERS[settings.provider].create(ctx);
-  return instance;
-}
-
-async function connectProvider() {
-  const instance = makeProvider();
-  try {
-    await instance.connect();
-    return instance;
-  } catch (error) {
-    instance.close();
-    throw error;
-  }
-}
+const micOptions = () => ({ deviceId: settings.micId, processing: settings.browserProcessing });
 
 async function start() {
-  if (running) return;
-  running = true;
+  if (seance.running) return;
   el.startBtn.disabled = true;
-  updateStatus("connecting", "Connexion en cours...");
+  await seance.start(micOptions());
+}
 
-  try {
-    mic = new Mic({ onLevel });
-    await mic.open({ deviceId: settings.micId, processing: settings.browserProcessing });
-    refreshMicList();
-    provider = await connectProvider();
-    scheduleRotation();
-    clearNeedsApply();
-    el.stopBtn.disabled = false;
-    updateStatus("connected", `Traduction active — ${PROVIDERS[settings.provider].label}`);
-    showToast("Traduction démarrée !", "success");
-  } catch (error) {
-    console.error("Erreur démarrage:", error);
-    showToast(`Erreur : ${error.message}`, "error", 8000);
-    stop({ exportFile: false });
-    updateStatus("error", "Erreur de connexion");
+function onSeanceEvent(type, data) {
+  switch (type) {
+    case "connecting":
+      updateStatus("connecting", "Connexion en cours...");
+      break;
+    case "connected":
+      refreshMicList();
+      clearNeedsApply();
+      el.stopBtn.disabled = false;
+      updateStatus("connected", `Traduction active — ${PROVIDERS[settings.provider].label}`);
+      showToast("Traduction démarrée !", "success");
+      break;
+    case "reconnecting":
+      updateStatus("connecting", `Reconnexion (${data.attempt})...`);
+      break;
+    case "reconnected":
+      updateStatus("connected", "Reconnecté");
+      showToast("Reconnexion réussie", "success");
+      break;
+    case "renewed":
+      clearNeedsApply();
+      console.log("🔄 Session renouvelée :", data.reason);
+      if (data.reason === "settings") showToast("Réglages appliqués", "success");
+      break;
+    case "renewFailed":
+      console.error("Échec renouvellement:", data.error);
+      showToast(`Renouvellement impossible : ${data.error.message}`, "warning");
+      break;
+    case "renewalScheduled":
+      showRenewal(data.at);
+      break;
+    case "speech":
+      $("speechDot")?.classList.toggle("active", data.speaking);
+      break;
+    case "latency":
+      $("statLatency").textContent = `${Math.round(data.ms)} ms`;
+      break;
+    case "status":
+      updateStatus("connected", data.text);
+      break;
+    case "error":
+      showToast(`Erreur : ${data.message}`, "error");
+      break;
+    case "stopped":
+      onStopped(data);
+      break;
   }
 }
 
-function stop({ exportFile = true } = {}) {
-  const wasRunning = running;
-  running = false;
-  reconnecting = false;
-  clearTimeout(rotationTimer);
+function onStopped({ reason, error, message }) {
   clearInterval(sessionInfoTimer);
-  provider?.close();
-  provider = null;
-  mic?.close();
-  mic = null;
   el.startBtn.disabled = false;
   el.stopBtn.disabled = true;
   el.sessionInfo.textContent = "";
   $("speechDot")?.classList.remove("active");
   clearNeedsApply();
-  if (wasRunning) {
+
+  if (reason === "startFailed") {
+    console.error("Erreur démarrage:", error);
+    showToast(`Erreur : ${error.message}`, "error", 8000);
+    updateStatus("error", "Erreur de connexion");
+    return;
+  }
+
+  // Sauvegarde automatique de la séance
+  if (transcript.finals().length) exportHistory();
+
+  if (reason === "rateLimit") {
     updateStatus("disconnected", "Arrêté");
-    // Sauvegarde automatique de la séance
-    if (exportFile && transcript.finals().length) exportHistory();
+    showRateLimitAlert();
+  } else if (reason === "fatal") {
+    updateStatus("error", "Erreur");
+    showToast(message, "error", 8000);
+  } else if (reason === "lost") {
+    showToast("Reconnexion impossible, traduction arrêtée", "error", 8000);
+    updateStatus("error", "Connexion perdue");
+  } else {
+    updateStatus("disconnected", "Arrêté");
   }
 }
 
-/** Reconnexion après coupure, avec délai croissant (1 s, 2 s, 4 s… max 15 s). */
-async function reconnect(reason) {
-  if (reconnecting || !running) return;
-  reconnecting = true;
-  console.warn("⚠️ Reconnexion :", reason);
-  clearTimeout(rotationTimer);
-  provider?.close();
-  provider = null;
-
-  for (let attempt = 0; running; attempt++) {
-    if (attempt >= MAX_RECONNECT_ATTEMPTS) {
-      showToast("Reconnexion impossible, traduction arrêtée", "error", 8000);
-      stop();
-      updateStatus("error", "Connexion perdue");
-      return;
-    }
-    updateStatus("connecting", `Reconnexion (${attempt + 1})...`);
-    await sleep(Math.min(15000, 1000 * 2 ** attempt));
-    if (!running) return;
-    try {
-      const next = await connectProvider();
-      if (!running) return next.close();
-      provider = next;
-      reconnecting = false;
-      scheduleRotation();
-      updateStatus("connected", "Reconnecté");
-      showToast("Reconnexion réussie", "success");
-      return;
-    } catch (error) {
-      console.error("Échec reconnexion:", error);
-    }
-  }
-}
-
-/**
- * Rotation sans coupure : la nouvelle session est ouverte AVANT de fermer l'ancienne,
- * qui termine ses phrases en cours. Sert aussi à appliquer de nouveaux réglages.
- */
-async function rotate(reason = "rotation") {
-  if (!running || reconnecting) return;
-  clearTimeout(rotationTimer);
-  const old = provider;
-  try {
-    const next = await connectProvider();
-    if (!running || provider !== old) return next.close();
-    old?.detachAudio();
-    provider = next;
-    setTimeout(() => old?.close(), ROTATION_GRACE_MS);
-    clearNeedsApply();
-    scheduleRotation();
-    console.log("🔄 Session renouvelée :", reason);
-    if (reason !== "rotation") showToast("Réglages appliqués", "success");
-  } catch (error) {
-    console.error("Échec rotation:", error);
-    showToast(`Renouvellement impossible : ${error.message}`, "warning");
-    rotationTimer = setTimeout(() => rotate(), 30000);
-  }
-}
-
-function scheduleRotation() {
-  clearTimeout(rotationTimer);
+function showRenewal(at) {
   clearInterval(sessionInfoTimer);
-  if (!PROVIDERS[settings.provider].rotate) {
+  if (!at) {
     el.sessionInfo.textContent = "";
     return;
   }
-  rotationDueAt = Date.now() + SESSION_ROTATION_MS;
-  rotationTimer = setTimeout(() => rotate(), SESSION_ROTATION_MS);
   const update = () => {
-    const minutes = Math.max(0, Math.ceil((rotationDueAt - Date.now()) / 60000));
+    const minutes = Math.max(0, Math.ceil((at - Date.now()) / 60000));
     el.sessionInfo.textContent = `Renouvellement dans ~${minutes} min`;
   };
   update();
@@ -735,8 +670,6 @@ function showRateLimitAlert() {
   document.addEventListener("keydown", (e) => e.key === "Escape" && close(), { once: true });
   document.body.appendChild(overlay);
 }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function formatTime(timestamp) {
   return new Date(timestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });

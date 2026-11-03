@@ -10,6 +10,7 @@ const CONNECT_TIMEOUT_MS = 15000;
 class GeminiLive {
   constructor(ctx) {
     this.ctx = ctx; // { mic, transcript, settings, onStatus, onError, onClosed }
+    this.renewAfterMs = null; // le relais serveur reprend la session Gemini tout seul
     this.ws = null;
     this.streamer = new SentenceStreamer(ctx.transcript);
     this.closing = false;

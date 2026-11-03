@@ -11,9 +11,11 @@ import { SentenceStreamer } from "../transcript.js";
  *   replaceTrack(track) : changement de micro à chaud
  *   updateVad(vad) : réglages VAD en direct (si supporté)
  *   close()
+ *   renewAfterMs : durée avant renouvellement de la session par la Séance (null = jamais)
  */
 
 const CONNECT_TIMEOUT_MS = 15000;
+const SESSION_RENEW_MS = 55 * 60 * 1000; // sessions OpenAI limitées à 60 min
 const CONTEXT_ITEMS = 6; // traductions précédentes données comme contexte
 
 export function buildTurnDetection(vad) {
@@ -33,6 +35,7 @@ class OpenAIWebRTC {
   constructor(mode, ctx) {
     this.mode = mode;
     this.ctx = ctx; // { mic, transcript, settings, onSpeech, onLatency, onError, onClosed }
+    this.renewAfterMs = SESSION_RENEW_MS;
     this.pc = null;
     this.dc = null;
     this.sender = null;
