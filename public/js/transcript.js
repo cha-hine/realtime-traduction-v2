@@ -3,6 +3,8 @@
  * Un segment est créé "live" puis rempli au fil de l'eau (streaming) et finalisé.
  * Les vues (prompteur, page simple, historique) s'abonnent aux changements.
  */
+import { Defilement } from "./defilement.js";
+
 const DUPLICATE_WINDOW_MS = 10000;
 
 const normalize = (text) =>
@@ -174,10 +176,7 @@ export function attachSimpleView(transcript, container, { maxItems = 2, emptyTex
 }
 
 /**
- * Prompteur : défilement continu de bas en haut.
- * - vitesse indépendante de la fréquence de l'écran (px/frame calibré à 60 i/s)
- * - pause quand l'avant-dernière phrase atteint le haut (on garde 2 phrases lisibles)
- * - rattrapage auto : accélère si la dernière phrase est encore sous l'écran
+ * Prompteur : défilement continu de bas en haut (règles de vitesse : defilement.js).
  * - les phrases sorties par le haut sont supprimées (DOM léger sur 2 h de sermon)
  * - une reconnexion n'efface plus l'écran
  */
@@ -190,8 +189,7 @@ export class PrompteurView {
     this.list = document.createElement("div");
     this.list.className = "prompteur-list";
     container.replaceChildren(this.list);
-    this.y = container.clientHeight;
-    this.velocity = 0;
+    this.defilement = new Defilement(container.clientHeight);
     this.last = performance.now();
     transcript.subscribe((type, seg) => this.onChange(type, seg));
     requestAnimationFrame((t) => this.tick(t));
@@ -206,7 +204,7 @@ export class PrompteurView {
     }
     if (!seg.text) return;
     if (!el) {
-      if (!this.list.children.length) this.y = this.container.clientHeight;
+      if (!this.list.children.length) this.defilement.repartir(this.container.clientHeight);
       el = document.createElement("div");
       this.elements.set(seg.id, el);
       this.list.appendChild(el);
@@ -216,7 +214,7 @@ export class PrompteurView {
   }
 
   tick(now) {
-    const dt = Math.min(100, now - this.last) / (1000 / 60); // en "frames à 60 i/s"
+    const dtMs = now - this.last;
     this.last = now;
     const children = this.list.children;
     const height = this.container.clientHeight;
@@ -224,40 +222,24 @@ export class PrompteurView {
     if (children.length) {
       // Retire les phrases entièrement sorties par le haut (en gardant les 2 dernières).
       // Le décalage est mesuré avant/après retrait : aucun saut visible.
+      const defilement = this.defilement;
       while (children.length > 2) {
         const first = children[0];
-        if (this.y + first.offsetTop + first.offsetHeight >= 0) break;
+        if (defilement.y + first.offsetTop + first.offsetHeight >= 0) break;
         const before = children[1].offsetTop;
         this.elements.forEach((el, id) => el === first && this.elements.delete(id));
         first.remove();
-        this.y += before - children[0].offsetTop;
+        defilement.decaler(before - children[0].offsetTop);
       }
 
-      const speed = this.getSpeed();
       const last = children[children.length - 1];
       const anchor = children.length >= 2 ? children[children.length - 2] : last;
-      const distanceToStop = this.y + anchor.offsetTop; // > 0 tant que l'avant-dernière n'est pas en haut
-      const overflow = this.y + last.offsetTop + last.offsetHeight - height;
-      const catchingUp = this.getCatchUp() && overflow > 0 && this.y + last.offsetTop > 0;
-
-      let target;
-      if (catchingUp) {
-        target = Math.max(speed, Math.min(14, speed + overflow * 0.02));
-      } else if (distanceToStop <= 0) {
-        target = 0;
-      } else {
-        // Ralentit en douceur sur les derniers pixels avant l'arrêt
-        target = Math.min(speed, Math.max(0.15, distanceToStop * 0.12));
-      }
-
-      // Accélérations / ralentissements progressifs (~120 ms) au lieu d'à-coups
-      this.velocity += (target - this.velocity) * (1 - Math.exp(-0.14 * dt));
-      let step = this.velocity * dt;
-      if (!catchingUp && distanceToStop > 0) step = Math.min(step, distanceToStop); // pile à l'arrêt
-      if (!catchingUp && distanceToStop <= 0) step = 0;
-
-      this.y -= step;
-      this.list.style.transform = `translate3d(0, ${this.y.toFixed(2)}px, 0)`;
+      const y = defilement.avancer(
+        { height, anchorTop: anchor.offsetTop, lastTop: last.offsetTop, lastHeight: last.offsetHeight },
+        { speed: this.getSpeed(), catchUp: this.getCatchUp() },
+        dtMs,
+      );
+      this.list.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
     }
 
     requestAnimationFrame((t) => this.tick(t));

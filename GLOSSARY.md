@@ -27,6 +27,10 @@ Ouverture d'une nouvelle session après la perte inattendue de la précédente, 
 Une phrase traduite, d'abord en cours (affichée mot à mot) puis finalisée.
 _Éviter_ : sous-titre, ligne
 
+**Défilement** :
+Le mouvement du texte sur le prompteur, de bas en haut. Il s'arrête quand il ne reste que deux phrases lisibles et accélère (rattrapage) quand la dernière phrase est encore sous l'écran.
+_Éviter_ : scroll
+
 **Instructions** :
 Le texte qui décrit au moteur le contexte du majlis et la façon de traduire. Par défaut selon la langue parlée, ou personnalisées.
 _Éviter_ : prompt
