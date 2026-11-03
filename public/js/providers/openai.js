@@ -6,8 +6,9 @@ import { buildTurnDetection } from "../shared/turn-detection.js";
  *  - "translate" : gpt-realtime-translate, traduction continue sans attendre les pauses
  *  - "realtime"  : gpt-realtime-2.1 + instructions personnalisées, une traduction par segment
  *
- * Chaque moteur est décrit par un descripteur { id, label, create, reglages(settings), vadLive, note? } :
- * reglages() liste les réglages du panneau qui s'appliquent à ce moteur.
+ * Chaque moteur est décrit par un descripteur { id, label, create, reglages(settings), vadLive, parole, note? } :
+ * reglages() liste les réglages du panneau qui s'appliquent à ce moteur ;
+ * parole : le moteur signale le début et la fin de la parole (indicateur « parole »).
  *
  * Interface commune à toutes les sessions (create(ctx)) :
  *   connect() → Promise (résolue quand la traduction est prête)
@@ -270,6 +271,7 @@ export const OPENAI_TRANSLATE = {
   create: (ctx) => new OpenAITranslate(ctx),
   reglages: () => ["noiseReduction"],
   vadLive: false,
+  parole: false,
   note: "Traduit en continu, sans attendre les pauses. Ce modèle détecte la langue tout seul, et n'accepte ni instructions ni réglages de découpage.",
 };
 
@@ -285,4 +287,5 @@ export const OPENAI_REALTIME = {
     "noiseReduction",
   ],
   vadLive: true,
+  parole: true, // input_audio_buffer.speech_started / speech_stopped
 };

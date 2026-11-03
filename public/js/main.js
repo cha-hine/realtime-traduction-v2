@@ -236,7 +236,7 @@ function renderSettingsPanel() {
       <div><span class="stats-value" id="statSegments">0</span><span class="stats-label">phrases</span></div>
       <div><span class="stats-value" id="statPerMin">0</span><span class="stats-label">/ minute</span></div>
       <div><span class="stats-value" id="statLatency">–</span><span class="stats-label">latence</span></div>
-      <div><span class="speech-dot" id="speechDot"></span><span class="stats-label">parole</span></div>
+      <div id="speechStat"><span class="speech-dot" id="speechDot"></span><span class="stats-label">parole</span></div>
       <div class="audio-level-bar stats-level"><div class="audio-level-fill" id="audioLevel"></div></div>
     </div>
   `;
@@ -303,7 +303,7 @@ function onReglage(chemin, effet) {
 
 function refreshSettingsVisibility() {
   // Un bloc est visible si le moteur accepte au moins un des réglages qu'il contient.
-  const { note, vadLive } = moteur();
+  const { note, vadLive, parole } = moteur();
   const visibles = new Set(moteur().reglages(reglages.values));
   document.querySelectorAll("[data-setting]").forEach((node) => {
     node.hidden = !node.dataset.setting.split(" ").some((name) => visibles.has(name));
@@ -311,6 +311,7 @@ function refreshSettingsVisibility() {
   $("moteurNote").textContent = note || "";
   $("moteurNote").hidden = !note;
   $("vadStatus").textContent = vadLive ? "en direct" : "au démarrage";
+  $("speechStat").hidden = !parole; // indicateur masqué si le moteur ne le signale pas
   $("vadSilenceValue").textContent = reglages.values.vad.silenceMs;
   $("vadPrefixValue").textContent = reglages.values.vad.prefixMs;
 }

@@ -99,4 +99,5 @@ export const GEMINI = {
   // Gemini : réactivité (sensibilité de fin) + silence + préfixe, sans choix de mode
   reglages: () => ["sourceLang", "instructions", "vadEagerness", "vadSilence", "vadPrefix"],
   vadLive: false,
+  parole: false, // Gemini Live n'envoie pas de début / fin de parole en détection automatique
 };
