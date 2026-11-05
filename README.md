@@ -274,6 +274,11 @@ Tests d'affichage sans micro : ouvrir `prompteur.html?debug`, puis dans la conso
 const id = transcript.begin(); transcript.set(id, "Phrase de test"); transcript.finalize(id);
 ```
 
+Refaire les captures du README après un changement d'interface (serveur lancé, Edge ou Chrome installé) :
+```bash
+node docs/capture.mjs      # écrit dans docs/captures/
+```
+
 ### Architecture
 
 ```
@@ -296,6 +301,7 @@ public/
   js/providers/openai.js  OpenAI (WebRTC)
   js/providers/gemini.js  Gemini (WebSocket)
 test/                     tests unitaires
+docs/capture.mjs          refait les captures d'écran de ce README
 docs/captures/            captures d'écran de ce README
 ```
 
