@@ -42,9 +42,9 @@ la traduction française s'affiche à l'écran au fur et à mesure qu'il parle.
 
 À faire **une seule fois**.
 
-1. **Récupérer le projet** : télécharger le ZIP depuis GitHub et le décompresser, ou :
+1. **Récupérer le projet** : télécharger le ZIP depuis [GitHub](https://github.com/cha-hine/realtime-traduction-v2) (bouton *Code → Download ZIP*) et le décompresser, ou :
    ```bash
-   git clone <adresse-du-dépôt>
+   git clone https://github.com/cha-hine/realtime-traduction-v2.git
    cd realtime-traduction-v2
    ```
 2. **Installer les dépendances** : ouvrir un terminal dans le dossier du projet et taper :
