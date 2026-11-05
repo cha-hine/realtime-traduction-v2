@@ -300,6 +300,17 @@ test("VAD : appliqué en direct si le moteur le permet", async () => {
   assert.equal(gemini.seance.updateVad({ mode: "server" }), false);
 });
 
+test("bouton Couper : transmis à la session courante, si le moteur le permet", async () => {
+  const { seance, last, started } = setup();
+  assert.equal(seance.couper(), false, "pas de séance");
+  await started();
+  assert.equal(seance.couper(), false, "moteur sans coupe");
+  let coupes = 0;
+  last().couper = () => (coupes++, true);
+  assert.equal(seance.couper(), true);
+  assert.equal(coupes, 1);
+});
+
 test("changement de micro : la piste de la session courante est remplacée", async () => {
   const { seance, mics, last, started } = setup();
   assert.equal(await seance.changeMic({ deviceId: "mic-2" }), false, "pas de séance");

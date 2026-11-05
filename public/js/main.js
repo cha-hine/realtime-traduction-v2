@@ -43,6 +43,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   startBtn: $("startBtn"),
   stopBtn: $("stopBtn"),
+  cutBtns: [$("cutBtn"), $("miniCutBtn")].filter(Boolean),
   statusDot: $("statusIndicator")?.querySelector(".status-dot"),
   statusText: $("statusText"),
   sessionInfo: $("sessionInfo"),
@@ -84,6 +85,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   el.startBtn.addEventListener("click", start);
   el.stopBtn.addEventListener("click", () => seance.stop());
+  el.cutBtns.forEach((btn) => btn.addEventListener("click", couper));
+  initCutKey();
   el.exportBtn?.addEventListener("click", exportHistory);
 
   updateStatus("disconnected", "Prêt à démarrer");
@@ -160,7 +163,7 @@ function renderSettingsPanel() {
       </div>
     </details>
 
-    <div class="vad-controls" data-setting="vadMode vadEagerness vadSilence vadPrefix">
+    <div class="vad-controls" data-setting="vadMode vadEagerness vadSilence vadPrefix vadMaxSegment">
       <div class="vad-header"><span>Découpage des phrases (VAD)</span><span class="vad-status" id="vadStatus"></span></div>
       <div class="vad-row" data-setting="vadMode">
         <span class="vad-label">Mode</span>
@@ -194,6 +197,13 @@ function renderSettingsPanel() {
         <div class="vad-actions">
           <input class="vad-slider" id="vadPrefix" type="range" min="0" max="1000" step="50" />
           <span class="vad-value" id="vadPrefixValue"></span>
+        </div>
+      </div>
+      <div class="vad-row" data-setting="vadMaxSegment" title="Si l'orateur parle sans pause, la phrase est coupée au plus tard après cette durée (0 = jamais)">
+        <span class="vad-label">Coupe max (s)</span>
+        <div class="vad-actions">
+          <input class="vad-slider" id="vadMaxSegment" type="range" min="0" max="15" step="1" />
+          <span class="vad-value" id="vadMaxSegmentValue"></span>
         </div>
       </div>
     </div>
@@ -248,6 +258,7 @@ function renderSettingsPanel() {
   $("vadEagerness").value = reglages.values.vad.eagerness;
   $("vadSilence").value = reglages.values.vad.silenceMs;
   $("vadPrefix").value = reglages.values.vad.prefixMs;
+  $("vadMaxSegment").value = reglages.values.vad.maxSegmentMs / 1000;
   $("noiseReduction").value = reglages.values.noiseReduction;
   $("browserProcessing").checked = reglages.values.browserProcessing;
   $("scrollSpeed").value = reglages.values.scrollSpeed;
@@ -268,6 +279,8 @@ function renderSettingsPanel() {
   bind("vadEagerness", "vad.eagerness");
   bind("vadSilence", "vad.silenceMs", num);
   bind("vadPrefix", "vad.prefixMs", num);
+  // 1 et 2 s sont ramenés à 3 s (minimum) : le curseur se recale sur la valeur retenue.
+  bind("vadMaxSegment", "vad.maxSegmentMs", (e) => Number(e.target.value) * 1000);
   bind("micSelect", "micId");
   bind("browserProcessing", "browserProcessing", checked);
   bind("scrollSpeed", "scrollSpeed", num, "input");
@@ -279,6 +292,7 @@ function renderSettingsPanel() {
   });
   $("vadSilence").addEventListener("input", (e) => ($("vadSilenceValue").textContent = e.target.value));
   $("vadPrefix").addEventListener("input", (e) => ($("vadPrefixValue").textContent = e.target.value));
+  $("vadMaxSegment").addEventListener("input", (e) => ($("vadMaxSegmentValue").textContent = maxSegmentLabel(e.target.value * 1000)));
   $("applyBtn").addEventListener("click", () => seance.renew("settings"));
   $("micRefresh").addEventListener("click", () => refreshMicList(true));
   reglages.onChange(onReglage);
@@ -314,6 +328,36 @@ function refreshSettingsVisibility() {
   $("speechStat").hidden = !parole; // indicateur masqué si le moteur ne le signale pas
   $("vadSilenceValue").textContent = reglages.values.vad.silenceMs;
   $("vadPrefixValue").textContent = reglages.values.vad.prefixMs;
+  $("vadMaxSegment").value = reglages.values.vad.maxSegmentMs / 1000;
+  $("vadMaxSegmentValue").textContent = maxSegmentLabel(reglages.values.vad.maxSegmentMs);
+  el.cutBtns.forEach((btn) => (btn.hidden = !moteur().couper));
+}
+
+const maxSegmentLabel = (ms) => (ms > 0 ? `${Math.max(3, ms / 1000)} s` : "jamais");
+
+// ==========================================
+// Bouton « Couper » : force une fin de phrase quand l'orateur ne fait pas de pause
+// ==========================================
+function couper() {
+  if (!seance.couper()) return;
+  el.cutBtns.forEach((btn) => {
+    btn.classList.add("is-cutting");
+    setTimeout(() => btn.classList.remove("is-cutting"), 400);
+  });
+}
+
+// Touche C (hors champs de saisie), aussi pratique depuis un clavier sans fil
+function initCutKey() {
+  document.addEventListener("keydown", (e) => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+    if (e.key.toLowerCase() !== "c" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    e.preventDefault();
+    couper();
+  });
+}
+
+function setCutEnabled(enabled) {
+  el.cutBtns.forEach((btn) => (btn.disabled = !enabled));
 }
 
 function markNeedsApply() {
@@ -439,6 +483,7 @@ function onSeanceEvent(type, data) {
       refreshMicList();
       clearNeedsApply();
       el.stopBtn.disabled = false;
+      setCutEnabled(true);
       updateStatus("connected", `Traduction active — ${moteur().label}`);
       showToast("Traduction démarrée !", "success");
       break;
@@ -483,6 +528,7 @@ function onStopped({ reason, error, message }) {
   clearInterval(sessionInfoTimer);
   el.startBtn.disabled = false;
   el.stopBtn.disabled = true;
+  setCutEnabled(false);
   el.sessionInfo.textContent = "";
   $("speechDot")?.classList.remove("active");
   clearNeedsApply();

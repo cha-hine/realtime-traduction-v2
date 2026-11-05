@@ -1,4 +1,5 @@
 import { SentenceStreamer } from "../transcript.js";
+import { COUPURE_MS } from "../coupe.js";
 
 /**
  * Gemini Live via le relais WebSocket du serveur (/gemini).
@@ -79,6 +80,12 @@ class GeminiLive {
     this.sending = false;
   }
 
+  /** Bouton « Couper » : un silence un peu plus long que celui qui termine une phrase. */
+  couper() {
+    this.ctx.mic.silence(Math.max(COUPURE_MS, this.ctx.settings.vad.silenceMs + 50));
+    return true;
+  }
+
   replaceTrack() {
     // Le micro alimente directement l'AudioWorklet : rien à faire ici.
   }
@@ -100,4 +107,5 @@ export const GEMINI = {
   reglages: () => ["sourceLang", "instructions", "vadEagerness", "vadSilence", "vadPrefix"],
   vadLive: false,
   parole: false, // Gemini Live n'envoie pas de début / fin de parole en détection automatique
+  couper: true,
 };

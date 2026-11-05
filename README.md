@@ -117,6 +117,7 @@ il ne reste que des boutons ronds discrets en haut à droite.
 | **2** | 🎤 / ⏹ | **Démarre** la traduction (vert) ou l'**arrête** (rouge). Même effet que les boutons du panneau. |
 | **3** | ⏩ 1.2 | Vitesse de défilement actuelle. Elle se change avec les flèches **←** / **→** du clavier ou un **pointeur de diapo** (PageUp / PageDown). |
 | **4** | ● | Niveau du micro : gris = silence, vert = bon niveau, jaune = fort, rouge = trop fort. |
+| **✂** | Couper | Force la fin de la phrase en cours (voir **✂ Couper** en section 5). Raccourci : touche **C**. |
 | **5** | Zone diapo | Emplacement réservé à la diapo ou au support de l'orateur, à remplir par incrustation dans votre logiciel de diffusion. |
 | **6** | Zone webcam | Emplacement réservé à l'image de l'orateur, également par incrustation. |
 | **7** | Traduction | Les phrases traduites. La phrase en cours s'écrit **mot à mot** (en gris), puis passe en blanc une fois terminée. Le texte remonte tout seul. |
@@ -143,6 +144,7 @@ Cliquez sur **⚙** pour l'ouvrir. Il se superpose à droite de l'écran.
 | **2** | Statut | Pastille d'état : grise = arrêté, orange = connexion ou reconnexion en cours, verte = traduction active, rouge = erreur. Le texte au-dessus (« Prêt à démarrer », « Traduction active — … ») donne le détail ; pendant une séance OpenAI, « Renouvellement dans ~X min » indique quand la session sera renouvelée (sans coupure). |
 | **3** | 🎤 Démarrer | Ouvre le micro et se connecte au moteur choisi. |
 | **4** | ⏹ Arrêter | Termine la séance. **L'historique est automatiquement téléchargé** dans un fichier `traduction-<date>.txt`. |
+| **✂** | Couper | *OpenAI Realtime et Gemini.* Quand l'orateur enchaîne sans pause, coupe le son ~0,35 s pour forcer la fin de la phrase : la traduction de ce qui précède part tout de suite. Les mots prononcés pendant la coupure sont perdus. Raccourci : touche **C**. |
 | **5** | Mode noir / Mode beige | Fond noir (par défaut, idéal en projection) ou fond beige (plus doux à l'écran). |
 | **6** | ⇄ Inverser | Échange les côtés : traduction à gauche, diapo à droite (et inversement). |
 | **7** | A− / A+ | Taille du texte traduit (de 1 à 8 rem, la valeur s'affiche à gauche). |
@@ -182,6 +184,7 @@ changement s'applique **en direct** ou **au démarrage** de la session suivante.
 | **5** | Mode | **Sémantique** : le moteur attend la fin logique de la phrase. Traduction plus juste, recommandé. **Silence** : une phrase se termine après un court silence. Plus rapide, mais une phrase peut être coupée au milieu. |
 | **6** | Silence (ms) | *Mode Silence et Gemini.* Durée de silence qui termine une phrase. Plus bas = plus réactif, mais plus de phrases coupées. 400 à 600 ms est un bon point de départ. |
 | **7** | Préfixe (ms) | *Mode Silence et Gemini.* Son conservé juste avant le début détecté de la parole, pour ne pas perdre la première syllabe. |
+| **M** | Coupe max (s) | *OpenAI Realtime.* Si l'orateur parle sans pause, la phrase est coupée au plus tard après cette durée (8 s par défaut, de 3 à 15 s, 0 = jamais). Dans les 3 dernières secondes, la coupe se fait au premier creux de voix pour ne pas trancher un mot. |
 | **R** | Réactivité | *Mode Sémantique et Gemini.* Rapidité avec laquelle le moteur considère la phrase finie : Faible (attend plus, phrases plus longues), Moyenne, Élevée (par défaut), Auto. |
 
 ![Réactivité en mode sémantique](docs/captures/3b-reactivite.png)
@@ -254,6 +257,7 @@ En cas de coupure Internet, l'application se reconnecte toute seule (pastille or
 | **Le texte n'apparaît pas alors que le niveau bouge** | Vérifier la **Langue parlée**. En mode Silence, essayer un silence plus long. Regarder les messages d'erreur en bas à droite. |
 | **« Limite de requêtes atteinte »** | Le compte n'a plus de crédits ou dépasse son quota : recharger le compte chez le fournisseur ou changer de moteur. |
 | **Phrases coupées au milieu** | Passer le découpage en mode **Sémantique**, ou augmenter **Silence (ms)**. |
+| **Gros blocs de traduction quand l'orateur parle vite** | Baisser **Coupe max (s)** (5 à 6 s), utiliser le bouton **✂ Couper** aux bons moments, ou passer à **OpenAI Translate**, qui traduit en continu. |
 | **Traduction trop lente à apparaître** | Réactivité **Élevée**, ou essayer **OpenAI Translate**. |
 | **Erreur de modèle Gemini** | Le nom du modèle a changé chez Google : modifier `GEMINI_MODEL` dans `.env` (voir la liste des modèles Live de Google). |
 | **Port déjà utilisé** (`EADDRINUSE`) | Une autre copie tourne déjà, ou changer `PORT` dans `.env`. |

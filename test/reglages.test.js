@@ -40,7 +40,7 @@ test("stockage vide : valeurs par défaut", () => {
   const { reglages } = setup();
   assert.equal(reglages.values.provider, "openai-realtime");
   assert.equal(reglages.values.sourceLang, "gujarati");
-  assert.deepEqual(reglages.values.vad, { mode: "semantic", eagerness: "high", silenceMs: 400, prefixMs: 200, threshold: 0.5 });
+  assert.deepEqual(reglages.values.vad, { mode: "semantic", eagerness: "high", silenceMs: 400, prefixMs: 200, threshold: 0.5, maxSegmentMs: 8000 });
   assert.equal(reglages.values.scrollSpeed, 1.2);
 });
 
@@ -118,6 +118,18 @@ test("VAD modifié : validé comme sur le serveur", () => {
   assert.equal(reglages.values.vad.eagerness, "high");
 });
 
+test("durée max d'un segment : 0 = désactivé, sinon entre 3 et 20 s", () => {
+  const { reglages } = setup();
+  reglages.set("vad.maxSegmentMs", 0);
+  assert.equal(reglages.values.vad.maxSegmentMs, 0);
+  reglages.set("vad.maxSegmentMs", 1000);
+  assert.equal(reglages.values.vad.maxSegmentMs, 3000);
+  reglages.set("vad.maxSegmentMs", 60000);
+  assert.equal(reglages.values.vad.maxSegmentMs, 20000);
+  reglages.set("vad.maxSegmentMs", "n'importe");
+  assert.equal(reglages.values.vad.maxSegmentMs, 8000);
+});
+
 test("vitesse de défilement : arrondie au dixième, entre 0 et 6", () => {
   const { reglages } = setup();
   reglages.set("scrollSpeed", 1.2 + 0.1);
@@ -169,7 +181,7 @@ test("toServer : réglages de session seulement, instructions vides par défaut"
   assert.deepEqual(reglages.toServer(), {
     sourceLang: "gujarati",
     instructions: "Perso",
-    vad: { mode: "semantic", eagerness: "high", silenceMs: 400, prefixMs: 200, threshold: 0.5 },
+    vad: { mode: "semantic", eagerness: "high", silenceMs: 400, prefixMs: 200, threshold: 0.5, maxSegmentMs: 8000 },
     noiseReduction: null,
   });
 });

@@ -27,6 +27,10 @@ Ouverture d'une nouvelle session après la perte inattendue de la précédente, 
 Une phrase traduite, d'abord en cours (affichée mot à mot) puis finalisée.
 _Éviter_ : sous-titre, ligne
 
+**Coupe forcée** :
+Fin de segment provoquée par l'application et non par le moteur : au bout de la durée max de parole continue, ou par le bouton « Couper » (qui coupe le son un instant).
+_Éviter_ : commit, flush
+
 **Défilement** :
 Le mouvement du texte sur le prompteur, de bas en haut. Il s'arrête quand il ne reste que deux phrases lisibles et accélère (rattrapage) quand la dernière phrase est encore sous l'écran.
 _Éviter_ : scroll

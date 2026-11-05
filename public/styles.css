@@ -656,6 +656,33 @@ body.controls-hidden .mini-startstop-btn {
   display: flex;
 }
 
+/* Bouton « Couper » : sous le niveau audio, discret tant qu'il n'y a pas de séance */
+.mini-cut-btn {
+  top: 12.75rem;
+  right: 0.75rem;
+  background: #d97706;
+}
+
+body.controls-hidden .mini-cut-btn {
+  display: flex;
+}
+
+body.controls-hidden .mini-cut-btn[hidden] {
+  display: none;
+}
+
+.floating-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cut-btn.is-cutting,
+.mini-cut-btn.is-cutting {
+  background: #b45309;
+  color: #fff;
+  transform: scale(0.94);
+}
+
 /* Indicateurs flottants (visibles uniquement quand le panneau est masqué) */
 .floating-indicator {
   position: fixed;

@@ -1,20 +1,23 @@
 import { SentenceStreamer } from "../transcript.js";
 import { buildTurnDetection } from "../shared/turn-detection.js";
+import { CoupeForcee, COUPURE_MS } from "../coupe.js";
 
 /**
  * Fournisseurs OpenAI (WebRTC).
  *  - "translate" : gpt-realtime-translate, traduction continue sans attendre les pauses
  *  - "realtime"  : gpt-realtime-2.1 + instructions personnalisées, une traduction par segment
  *
- * Chaque moteur est décrit par un descripteur { id, label, create, reglages(settings), vadLive, parole, note? } :
+ * Chaque moteur est décrit par un descripteur { id, label, create, reglages(settings), vadLive, parole, couper, note? } :
  * reglages() liste les réglages du panneau qui s'appliquent à ce moteur ;
- * parole : le moteur signale le début et la fin de la parole (indicateur « parole »).
+ * parole : le moteur signale le début et la fin de la parole (indicateur « parole ») ;
+ * couper : le bouton « Couper » force une fin de phrase (session.couper()).
  *
  * Interface commune à toutes les sessions (create(ctx)) :
  *   connect() → Promise (résolue quand la traduction est prête)
  *   detachAudio()  : coupe l'envoi du micro (rotation de session sans doublon)
  *   replaceTrack(track) : changement de micro à chaud
  *   updateVad(vad) : réglages VAD en direct (si supporté)
+ *   couper() : force une fin de phrase en coupant le son un instant (si supporté)
  *   close()
  *   renewAfterMs : durée avant renouvellement de la session par la Séance (null = jamais)
  */
@@ -22,6 +25,10 @@ import { buildTurnDetection } from "../shared/turn-detection.js";
 const CONNECT_TIMEOUT_MS = 15000;
 const SESSION_RENEW_MS = 55 * 60 * 1000; // sessions OpenAI limitées à 60 min
 const CONTEXT_ITEMS = 6; // traductions précédentes données comme contexte
+const COUPE_TICK_MS = 20; // fréquence de lecture du niveau pour la coupe forcée
+const CONSIGNE_COUPE =
+  "Ce passage a été coupé en plein discours : il peut commencer ou s'arrêter au milieu d'une phrase. " +
+  "Traduis seulement ce qui est dit, sans compléter ni répéter le contexte.";
 
 class OpenAIWebRTC {
   constructor(mode, ctx) {
@@ -124,6 +131,39 @@ class OpenAIRealtime extends OpenAIWebRTC {
     this.requests = new Map(); // request_id → { segId, itemId, committedAt, firstDelta }
     this.byResponse = new Map(); // response.id → request
     this.seq = 0;
+    this.commits = 0;
+    this.coupe = new CoupeForcee({ maxMs: ctx.settings.vad.maxSegmentMs });
+    this.coupeEnAttente = false; // le prochain segment validé finit sur une coupe forcée
+    this.suiteDeCoupe = false; // le prochain segment commence juste après une coupe forcée
+    this.coupeTimer = null;
+    this.couperTimer = null;
+  }
+
+  async connect() {
+    await super.connect();
+    this.coupeTimer = setInterval(() => {
+      if (this.coupe.tick(performance.now(), this.ctx.mic.level())) this.forceCommit();
+    }, COUPE_TICK_MS);
+  }
+
+  /** Valide le segment en cours sans attendre la détection de fin de phrase. */
+  forceCommit() {
+    this.coupeEnAttente = true;
+    this.send({ type: "input_audio_buffer.commit" });
+  }
+
+  /**
+   * Bouton « Couper » : le son est coupé un instant, puis le segment est validé
+   * si la détection ne l'a pas déjà fait pendant la pause (mode sémantique notamment).
+   */
+  couper() {
+    this.ctx.mic.silence(COUPURE_MS);
+    const commits = this.commits;
+    clearTimeout(this.couperTimer);
+    this.couperTimer = setTimeout(() => {
+      if (this.commits === commits) this.forceCommit();
+    }, COUPURE_MS);
+    return true;
   }
 
   handleEvent(msg) {
@@ -131,16 +171,24 @@ class OpenAIRealtime extends OpenAIWebRTC {
 
     switch (msg.type) {
       case "input_audio_buffer.speech_started":
+        this.coupe.parole(performance.now());
         this.ctx.onSpeech(true);
         break;
 
       case "input_audio_buffer.speech_stopped":
+        this.coupe.silence();
         this.ctx.onSpeech(false);
         break;
 
       case "input_audio_buffer.committed": {
         // Chaque segment est traduit tout de suite, même si le précédent n'est pas fini :
         // les réponses tournent en parallèle et s'affichent dans l'ordre de parole.
+        this.commits++;
+        this.coupe.segmentValide(performance.now());
+        const coupe = this.coupeEnAttente || this.suiteDeCoupe;
+        this.suiteDeCoupe = this.coupeEnAttente;
+        this.coupeEnAttente = false;
+
         const requestId = `req_${++this.seq}`;
         const request = {
           segId: transcript.begin(),
@@ -164,6 +212,7 @@ class OpenAIRealtime extends OpenAIWebRTC {
             ],
           });
         }
+        if (coupe) input.push({ type: "message", role: "user", content: [{ type: "input_text", text: CONSIGNE_COUPE }] });
         input.push({ type: "item_reference", id: msg.item_id });
 
         this.send({
@@ -220,12 +269,23 @@ class OpenAIRealtime extends OpenAIWebRTC {
 
       case "error":
         if (msg.error?.code === "item_not_found" || /item.*not found/i.test(msg.error?.message || "")) break;
+        // Coupe forcée alors que la détection venait de valider le segment : rien à valider.
+        if (msg.error?.code === "input_audio_buffer_commit_empty" || /buffer too small/i.test(msg.error?.message || "")) {
+          this.coupeEnAttente = false;
+          break;
+        }
         this.handleError(msg.error);
         break;
     }
   }
 
+  detachAudio() {
+    clearInterval(this.coupeTimer);
+    super.detachAudio();
+  }
+
   updateVad(vad) {
+    this.coupe.setMax(vad.maxSegmentMs);
     this.send({
       type: "session.update",
       session: { type: "realtime", audio: { input: { turn_detection: buildTurnDetection(vad) } } },
@@ -233,6 +293,8 @@ class OpenAIRealtime extends OpenAIWebRTC {
   }
 
   close() {
+    clearInterval(this.coupeTimer);
+    clearTimeout(this.couperTimer);
     for (const request of this.requests.values()) this.ctx.transcript.finalize(request.segId);
     super.close();
   }
@@ -272,6 +334,7 @@ export const OPENAI_TRANSLATE = {
   reglages: () => ["noiseReduction"],
   vadLive: false,
   parole: false,
+  couper: false, // traduit en continu : pas de fin de phrase à forcer
   note: "Traduit en continu, sans attendre les pauses. Ce modèle détecte la langue tout seul, et n'accepte ni instructions ni réglages de découpage.",
 };
 
@@ -284,8 +347,10 @@ export const OPENAI_REALTIME = {
     "instructions",
     "vadMode",
     ...(vad.mode === "server" ? ["vadSilence", "vadPrefix"] : ["vadEagerness"]),
+    "vadMaxSegment",
     "noiseReduction",
   ],
   vadLive: true,
   parole: true, // input_audio_buffer.speech_started / speech_stopped
+  couper: true,
 };

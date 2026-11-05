@@ -11,7 +11,7 @@
  *   stopped {reason: "user" | "startFailed" | "rateLimit" | "fatal" | "lost", …}
  *
  * Un moteur (createMoteur(ctx)) expose : connect(), detachAudio(), replaceTrack(track),
- * close(), renewAfterMs (null = pas de renouvellement), et éventuellement updateVad(vad).
+ * close(), renewAfterMs (null = pas de renouvellement), et éventuellement updateVad(vad) et couper().
  */
 const MAX_RECONNECT_ATTEMPTS = 8;
 const RENEW_GRACE_MS = 5000; // l'ancienne session finit ses phrases avant fermeture
@@ -91,6 +91,12 @@ export class Seance {
     if (!this.active || !this.moteur?.updateVad) return false;
     this.moteur.updateVad(vad);
     return true;
+  }
+
+  /** Force une fin de phrase (bouton « Couper ») : false si rien à couper. */
+  couper() {
+    if (!this.active || this.reconnecting || !this.moteur?.couper) return false;
+    return this.moteur.couper();
   }
 
   /** Change de micro à chaud ; false s'il n'y a pas de séance. */

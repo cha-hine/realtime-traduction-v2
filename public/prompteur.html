@@ -50,6 +50,10 @@
   <button id="miniStartStopBtn" class="floating-btn mini-startstop-btn" title="Démarrer la traduction"
     aria-label="Démarrer la traduction">🎤</button>
 
+  <!-- Bouton flottant : forcer la fin de la phrase (visible quand les commandes sont masquées) -->
+  <button id="miniCutBtn" class="floating-btn mini-cut-btn" disabled
+    title="Couper : force la fin de la phrase (touche C)" aria-label="Couper la phrase">✂</button>
+
   <!-- Panneau de commandes (masquable) -->
   <aside id="controlsPanel" class="controls-panel">
     <div class="controls-panel-header">
@@ -78,6 +82,9 @@
         <span class="btn-icon">⏹</span>
         Arrêter
       </button>
+      <button id="cutBtn" class="btn btn-secondary btn-small cut-btn" disabled
+        title="Coupe le son un instant pour forcer la fin de la phrase (touche C)"
+        style="flex-shrink:0; justify-content:center; white-space:nowrap;">✂</button>
     </div>
 
     <!-- Ligne 2 : Mode noir + Inverser + Taille du texte -->
