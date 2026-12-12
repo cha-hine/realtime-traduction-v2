@@ -1288,3 +1288,105 @@ body.prompteur.dark .prompteur-list .subtitle.final {
   backface-visibility: hidden;
   transform: translate3d(0, 0, 0);
 }
+
+/* ==========================================
+   Layout Studio (layout-aksis.jpeg)
+   Scène 16:9 : diapo + caméra en haut, bandeau traduction en bas, fond noir.
+   Proportions identiques à public/js/shared/studio.js (référence 1920×1080).
+   Sortie prévue pour une incrustation « luma key » sur l'ATEM : le noir devient transparent.
+   ========================================== */
+.studio-label {
+  display: none;
+}
+
+body.studio .classic-only {
+  display: none !important;
+}
+
+body.prompteur.studio {
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+}
+
+body.prompteur.studio .prompteur-layout {
+  --u: calc(min(100vw, 100vh * 16 / 9) / 1920); /* 1 px de la scène 1920×1080 */
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 0.8333% 72.5% 0.8333% 25% 0.8333%;
+  grid-template-rows: 1.4815% 78.3333% 1.4815% 17.2222% 1.4815%;
+  background: #000;
+}
+
+body.prompteur.studio .prompteur-side {
+  display: contents;
+}
+
+body.prompteur.studio .prompteur-diapo,
+body.prompteur.studio .prompteur-side-top,
+body.prompteur.studio .prompteur-side-bottom {
+  display: block;
+  position: relative;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  box-sizing: border-box;
+  border: calc(5 * var(--u)) solid #22c55e;
+  border-radius: calc(26 * var(--u));
+  overflow: hidden;
+}
+
+body.prompteur.studio .prompteur-diapo { grid-column: 2; grid-row: 2; }
+body.prompteur.studio .prompteur-side-top { grid-column: 4; grid-row: 2; }
+body.prompteur.studio .prompteur-side-bottom { grid-column: 2 / 5; grid-row: 4; }
+
+body.prompteur.studio .diapo-placeholder,
+body.prompteur.studio .webcam-placeholder,
+body.prompteur.studio .prompteur-badge {
+  display: none;
+}
+
+body.prompteur.studio .studio-label {
+  display: block;
+  position: absolute;
+  top: calc(10 * var(--u));
+  left: calc(14 * var(--u));
+  z-index: 3;
+  padding: calc(4 * var(--u)) calc(34 * var(--u)) calc(8 * var(--u));
+  border-radius: calc(22 * var(--u));
+  background: #15913d;
+  color: #fff;
+  font-size: calc(46 * var(--u));
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* Zone de texte = sous l'étiquette : le défilement se mesure sur cette zone. */
+body.prompteur.studio .prompteur-subtitles {
+  inset: calc(66 * var(--u)) calc(40 * var(--u)) calc(8 * var(--u));
+  padding: 0;
+}
+
+body.prompteur.studio .prompteur-list {
+  padding: 0;
+}
+
+body.prompteur.studio .subtitle,
+body.prompteur.studio .subtitle.final,
+body.prompteur.studio .subtitle.final:last-child {
+  color: #fff;
+  text-align: center;
+}
+
+body.prompteur.studio .prompteur-list .subtitle.final,
+body.prompteur.studio .prompteur-list .subtitle.final + .subtitle.final {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}

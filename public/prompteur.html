@@ -27,15 +27,18 @@
 <body class="prompteur controls-hidden">
   <div class="prompteur-layout">
     <section class="prompteur-diapo" id="diapoArea">
+      <div class="studio-label">Diapo</div>
       <div class="diapo-placeholder">Diapo</div>
     </section>
 
     <aside class="prompteur-side">
       <div class="prompteur-side-top" id="webcamArea">
+        <div class="studio-label">Caméra</div>
         <div class="webcam-placeholder">🙂</div>
       </div>
 
       <div class="prompteur-side-bottom">
+        <div class="studio-label">Traduction</div>
         <div class="prompteur-badge">Traduction en direct</div>
         <div id="subtitles" class="prompteur-subtitles"></div>
       </div>
@@ -87,14 +90,25 @@
         style="flex-shrink:0; justify-content:center; white-space:nowrap;">✂</button>
     </div>
 
+    <!-- Mise en page : Classique (colonnes) ou Studio (layout-aksis : diapo + caméra + bandeau traduction) -->
+    <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
+      <span class="vad-label" style="white-space:nowrap; font-size:0.7rem;">Mise en page :</span>
+      <button class="btn btn-secondary btn-small layout-mode-btn" data-layout="classic"
+        style="flex-shrink:0; justify-content:center; white-space:nowrap; padding:0.2rem 0.5rem;">Classique</button>
+      <button class="btn btn-secondary btn-small layout-mode-btn" data-layout="studio"
+        style="flex-shrink:0; justify-content:center; white-space:nowrap; padding:0.2rem 0.5rem;">Studio</button>
+      <a href="atem.html" target="_blank" rel="noopener" class="vad-label"
+        style="margin-left:auto; white-space:nowrap; font-size:0.7rem; color:#93c5fd;">Réglages ATEM ↗</a>
+    </div>
+
     <!-- Ligne 2 : Mode noir + Inverser + Taille du texte -->
     <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
-      <button id="themeToggleBtn" class="btn btn-secondary btn-small"
+      <button id="themeToggleBtn" class="btn btn-secondary btn-small classic-only"
         style="flex-shrink:0; justify-content:center; white-space:nowrap;">
         <span id="themeToggleIcon">🌙</span>
         <span id="themeToggleLabel">Mode noir</span>
       </button>
-      <button id="swapLayoutBtn" class="btn btn-secondary btn-small"
+      <button id="swapLayoutBtn" class="btn btn-secondary btn-small classic-only"
         style="flex-shrink:0; justify-content:center; white-space:nowrap;">
         <span id="swapLayoutLabel">⇄ Inverser</span>
       </button>
@@ -109,7 +123,7 @@
     </div>
 
     <!-- Ligne 3 : Largeur traduction + Hauteur traduction -->
-    <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
+    <div class="classic-only" style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
       <span class="vad-label" style="white-space:nowrap; font-size:0.7rem;">Largeur :</span>
       <button class="btn btn-secondary btn-small trad-width-btn" data-width="30"
         style="flex-shrink:0; justify-content:center; white-space:nowrap; padding:0.2rem 0.5rem;">30%</button>
@@ -122,7 +136,7 @@
     </div>
 
     <!-- Ligne 4 : Hauteur traduction -->
-    <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
+    <div class="classic-only" style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
       <span class="vad-label" style="white-space:nowrap; font-size:0.7rem;">Hauteur :</span>
       <button class="btn btn-secondary btn-small trad-height-btn" data-height="50"
         style="flex-shrink:0; justify-content:center; white-space:nowrap; padding:0.2rem 0.5rem;">50%</button>
@@ -190,6 +204,26 @@
       document.getElementById('fontDecrBtn').addEventListener('click', function () {
         if (fontSize > min) { fontSize = Math.round((fontSize - step) * 100) / 100; applyFontSize(); }
       });
+
+      // --- Mise en page : classique / studio (?layout=studio force le mode pour cet affichage) ---
+      const urlLayout = new URLSearchParams(location.search).get('layout');
+      let layoutMode = (urlLayout === 'studio' || urlLayout === 'classic')
+        ? urlLayout
+        : LS.get('prompteur-layout', 'classic');
+
+      function setLayoutMode(mode, persist) {
+        layoutMode = mode === 'studio' ? 'studio' : 'classic';
+        document.body.classList.toggle('studio', layoutMode === 'studio');
+        document.querySelectorAll('.layout-mode-btn').forEach(btn => {
+          btn.classList.toggle('btn-active', btn.dataset.layout === layoutMode);
+        });
+        if (persist) LS.set('prompteur-layout', layoutMode);
+      }
+
+      document.querySelectorAll('.layout-mode-btn').forEach(btn => {
+        btn.addEventListener('click', function () { setLayoutMode(this.dataset.layout, true); });
+      });
+      setLayoutMode(layoutMode, false);
 
       // --- Largeur traduction : 30% / 50% / 70% / 100% ---
       const widthClasses = ['layout-trad-30', 'layout-trad-50', 'layout-trad-70', 'layout-trad-100'];

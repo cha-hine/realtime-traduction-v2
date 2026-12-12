@@ -130,6 +130,17 @@ Variante en **mode beige**, mise en page **inversée** et traduction **en pleine
 
 ![Mode beige, mise en page inversée](docs/captures/4-variante.png)
 
+### Mise en page Studio (diapo + caméra + traduction, pour un mélangeur ATEM)
+
+⚙ → **Mise en page → Studio** (ou ouvrir `http://localhost:3000/prompteur.html?layout=studio`) affiche la scène de
+`layout-aksis.jpeg` : diapo en haut à gauche, caméra à droite, bandeau de traduction en bas, cadres verts, fond noir.
+
+Prévu pour **plusieurs appareils** : ce PC ne sort que le bandeau, les cadres et les étiquettes ; le noir est rendu transparent
+par une key Luma sur l'ATEM, et la diapo (autre PC) et la caméra sont incrustées dessous. La page
+**http://localhost:3000/atem.html** (lien « Réglages ATEM » dans le panneau) donne, pour votre mélangeur
+(Production Studio 4K, Constellation HD, Mini Extreme ISO), les valeurs à saisir : Size, X, Y, recadrage pour la diapo et
+la caméra, réglages de la key Luma pour la traduction, ordre des couches.
+
 ---
 
 ## 5. Le panneau de commandes

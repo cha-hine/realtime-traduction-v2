@@ -98,6 +98,8 @@ server.listen(PORT, HOST, () => {
 
    Prompteur :  http://localhost:${PORT}/prompteur.html
    Simple :     http://localhost:${PORT}/
+   Studio ATEM: http://localhost:${PORT}/prompteur.html?layout=studio
+   Réglages ATEM : http://localhost:${PORT}/atem.html
 
    Clé OpenAI : ${ok(process.env.OPENAI_API_KEY)}  (${OPENAI_TRANSLATE_MODEL} / ${OPENAI_REALTIME_MODEL})
    Clé Gemini : ${ok(process.env.GEMINI_API_KEY)}  (${GEMINI_MODEL})
