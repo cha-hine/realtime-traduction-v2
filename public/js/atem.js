@@ -1,4 +1,4 @@
-import { STAGE, ZONES, atemBox } from "./shared/studio.js";
+﻿import { STAGE, ZONES, atemBox } from "./shared/studio.js";
 
 /**
  * Particularités de chaque mélangeur. Les valeurs d'incrustation (%, unités du DVE)
@@ -57,11 +57,11 @@ function card(host, tag, title, intro, ...blocks) {
   );
 }
 
-function dveRows(zoneKey, mode, stage) {
+function dveRows(zoneKey, mode, stage, keyType) {
   const zone = ZONES[zoneKey];
   const box = atemBox(zone, mode, stage);
   const rows = [
-    ["Type de key", "DVE (Picture in Picture)"],
+    ["Type", keyType],
     ["Size", `${fmt(box.sizePct)} %`],
     ["Position X", `${signed(box.x)}`],
     ["Position Y", `${signed(box.y)}  (positif = vers le haut)`],
@@ -154,7 +154,8 @@ function render() {
     el("p", { className: "muted", textContent: "Clip et Gain : à ajuster à l'œil pour que le texte soit plein et le fond totalement transparent (pas de halo gris autour du texte)." }),
   );
 
-  const diapo = dveRows("diapo", diapoMode, stage);
+  // Un seul DVE utilisable à la fois : diapo et caméra passent par SuperSource (une boîte chacune).
+  const diapo = dveRows("diapo", diapoMode, stage, "SuperSource, boîte 1");
   card(
     $("cardDiapo"),
     "PC Diapo",
@@ -163,7 +164,7 @@ function render() {
     table(diapo.rows),
   );
 
-  const cam = dveRows("camera", cameraMode, stage);
+  const cam = dveRows("camera", cameraMode, stage, "SuperSource, boîte 2");
   card(
     $("cardCamera"),
     "Caméra",
@@ -176,21 +177,18 @@ function render() {
     $("cardOrder"),
     "Couches",
     "Ordre des couches (du fond vers le dessus)",
-    null,
+    "Ces mélangeurs n'ont qu'un DVE utilisable à la fois : on utilise SuperSource (boîtes avec Size, X, Y et recadrage) pour la diapo et la caméra.",
     list(
       [
-        "Fond : entrée noire (Black) ou Color Bars désactivées.",
-        "Key DVE n°1 : PC Diapo (réglages ci-dessus).",
-        "Key DVE n°2 : Caméra (réglages ci-dessus).",
-        "Key Luma (downstream ou upstream, au-dessus de tout) : PC Traduction.",
-        "Si votre ATEM n'a qu'un seul DVE : mettre la Diapo en DVE et la Caméra dans une boîte SuperSource (mêmes valeurs de Size / X / Y), ou la caméra en DVE et la Diapo en SuperSource.",
-        "Enregistrer le résultat comme Macro (ou Snapshot) pour le retrouver d'un événement à l'autre.",
+        "Fond : SuperSource (boîte 1 = PC Diapo, boîte 2 = Caméra), fond de SuperSource noir.",
+        "Key Luma (upstream ou downstream, au-dessus de tout) : PC Traduction.",
+        "À vérifier sur votre appareil : la présence de SuperSource dépend du modèle. S'il manque, un seul des deux (diapo ou caméra) peut être réduit par le DVE ; dites-le-moi, on adaptera (par exemple la caméra affichée par le PC Traduction).",
+        "Enregistrer le résultat comme Macro pour le retrouver d'un événement à l'autre.",
       ],
       "ol",
     ),
   );
 }
-
 const modelSelect = $("modelSelect");
 modelSelect.replaceChildren(
   ...Object.entries(MODELS).map(([key, m]) => el("option", { value: key, textContent: m.name })),
