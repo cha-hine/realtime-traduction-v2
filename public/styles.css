@@ -1,4 +1,4 @@
-/* ==========================================
+﻿/* ==========================================
    Traduction Temps Réel - Styles
    ========================================== */
 
@@ -1337,7 +1337,7 @@ body.prompteur.studio .prompteur-side-bottom {
   padding: 0;
   background: transparent;
   box-sizing: border-box;
-  border: calc(5 * var(--u)) solid #22c55e;
+  border: calc(2 * var(--u)) solid #8a8f98;
   border-radius: calc(26 * var(--u));
   overflow: hidden;
 }
@@ -1352,24 +1352,9 @@ body.prompteur.studio .prompteur-badge {
   display: none;
 }
 
-body.prompteur.studio .studio-label {
-  display: block;
-  position: absolute;
-  top: calc(10 * var(--u));
-  left: calc(14 * var(--u));
-  z-index: 3;
-  padding: calc(4 * var(--u)) calc(34 * var(--u)) calc(8 * var(--u));
-  border-radius: calc(22 * var(--u));
-  background: #15913d;
-  color: #fff;
-  font-size: calc(46 * var(--u));
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-/* Zone de texte = sous l'étiquette : le défilement se mesure sur cette zone. */
+/* Zone de texte : le défilement se mesure sur cette zone. */
 body.prompteur.studio .prompteur-subtitles {
-  inset: calc(66 * var(--u)) calc(40 * var(--u)) calc(8 * var(--u));
+  inset: calc(16 * var(--u)) calc(40 * var(--u)) calc(12 * var(--u));
   padding: 0;
 }
 

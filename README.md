@@ -133,9 +133,9 @@ Variante en **mode beige**, mise en page **inversée** et traduction **en pleine
 ### Mise en page Studio (diapo + caméra + traduction, pour un mélangeur ATEM)
 
 ⚙ → **Mise en page → Studio** (ou ouvrir `http://localhost:3000/prompteur.html?layout=studio`) affiche la scène de
-`layout-aksis.jpeg` : diapo en haut à gauche, caméra à droite, bandeau de traduction en bas, cadres verts, fond noir.
+`layout-aksis.jpeg` : diapo en haut à gauche, caméra à droite, bandeau de traduction en bas, fins cadres gris, fond noir, sans étiquettes.
 
-Prévu pour **plusieurs appareils** : ce PC est la **source de fond** de l'ATEM (Preview, puis Program) : cadres, étiquettes et bandeau de
+Prévu pour **plusieurs appareils** : ce PC est la **source de fond** de l'ATEM (Preview, puis Program) : cadres et bandeau de
 traduction. La diapo (autre PC) s'incruste dans son cadre par une key **DVE**, et la caméra par une key **Pattern**
 (le DVE n'est utilisable qu'une fois). La page **http://localhost:3000/atem.html** (lien « Réglages ATEM » dans le panneau)
 donne, pour votre mélangeur (Production Studio 4K, Constellation HD, Mini Extreme ISO), les valeurs à saisir : Size, X, Y pour la

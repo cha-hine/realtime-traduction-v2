@@ -79,7 +79,7 @@ function dveRows(zoneKey, mode, stage) {
     ["Rotation / Ombre", "aucune"],
     [
       "Image à l'écran",
-      `${scale(box.visiblePx.w, "w")} × ${scale(box.visiblePx.h, "h")} px, centrée dans le cadre vert`,
+      `${scale(box.visiblePx.w, "w")} × ${scale(box.visiblePx.h, "h")} px, centrée dans le cadre gris`,
     ],
   );
   return rows;
@@ -138,7 +138,7 @@ function render() {
   const diapoMode = $("diapoMode").value;
 
   drawPreview();
-  $("previewNote").textContent = `Sortie ${stage.w}×${stage.h} (${format}). Le cadre vert et les étiquettes sont dessinés par le PC Traduction.`;
+  $("previewNote").textContent = `Sortie ${stage.w}×${stage.h} (${format}). Les cadres gris sont dessinés par le PC Traduction.`;
 
   card(
     $("modelCard"),
@@ -156,7 +156,7 @@ function render() {
     $("cardTraduction"),
     "PC Traduction",
     "Source de fond (Preview, puis Program)",
-    "Ce PC affiche la page Studio : fond noir, cadres verts, textes. C'est l'image de départ : la diapo et la caméra viennent s'incruster dans les cadres vides.",
+    "Ce PC affiche la page Studio : fond noir, cadres gris, texte de traduction. C'est l'image de départ : la diapo et la caméra viennent s'incruster dans les cadres vides.",
     list([
       "Sur le PC : ouvrir http://<adresse-du-PC>:3000/prompteur.html?layout=studio, plein écran (F11), sortie 1920×1080.",
       "Le mode Studio est aussi activable par ⚙ → Mise en page → Studio.",
@@ -184,7 +184,7 @@ function render() {
     el("p", {
       className: "muted",
       textContent:
-        "Size et Symmetry dépendent de la façon dont l'ATEM dessine le motif : ce sont des valeurs de départ. Réglez-les en visant le cadre vert de la zone Caméra visible dans la Preview : la fenêtre doit toucher le cadre sans le recouvrir (marge de " + INSET + " px).",
+        "Size et Symmetry dépendent de la façon dont l'ATEM dessine le motif : ce sont des valeurs de départ. Réglez-les en visant le cadre gris de la zone Caméra visible dans la Preview : la fenêtre doit toucher le cadre sans le recouvrir (marge de " + INSET + " px).",
     }),
   );
 
@@ -200,7 +200,6 @@ function render() {
         "Upstream key (Pattern) : Caméra. Elle est indépendante du DVE ; la diapo et la caméra ne se chevauchent pas, leur ordre n'importe pas.",
         "Allumer les deux keys « On Air » (ou les mettre dans la transition) pour qu'elles apparaissent au Program.",
         "Il faut deux upstream keyers (un DVE, un Pattern) : vérifiez ce que propose votre ATEM.",
-        "Les étiquettes « Diapo » et « Caméra » du PC Traduction sont recouvertes par les images incrustées ; le cadre vert reste visible.",
         "Enregistrer le résultat comme Macro pour le retrouver d'un événement à l'autre.",
       ],
       "ol",

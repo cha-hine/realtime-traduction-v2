@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Layout « Studio » (layout-aksis.jpeg) et calcul des réglages d'incrustation ATEM.
  *
  * Les zones sont exprimées en pixels sur une scène de référence 1920×1080.
@@ -16,7 +16,7 @@ export const ZONES = {
 };
 
 /**
- * Marge (px de la scène) entre le cadre vert et l'image incrustée : l'incrustation
+ * Marge (px de la scène) entre le cadre gris et l'image incrustée : l'incrustation
  * ne recouvre ni la bordure, ni les coins arrondis du cadre dessiné par le PC Traduction.
  */
 export const INSET = 14;
@@ -28,7 +28,7 @@ export function innerZone(zone, inset = INSET) {
 /**
  * Fenêtre d'une key « Pattern » (motif rectangulaire, sans mise à l'échelle) dans `zone`.
  * La position est donnée en fraction de l'écran ; Size et Symmetry sont des valeurs de
- * départ à affiner en visant le cadre vert (la correspondance exacte dépend du firmware).
+ * départ à affiner en visant le cadre gris (la correspondance exacte dépend du firmware).
  */
 export function patternBox(zone, stage = STAGE) {
   const inner = innerZone(zone);
