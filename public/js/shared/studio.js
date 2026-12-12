@@ -15,6 +15,39 @@ export const ZONES = {
   traduction: { x: 16, y: 878, w: 1888, h: 186, label: "Traduction", mode: "fit" },
 };
 
+/**
+ * Marge (px de la scène) entre le cadre vert et l'image incrustée : l'incrustation
+ * ne recouvre ni la bordure, ni les coins arrondis du cadre dessiné par le PC Traduction.
+ */
+export const INSET = 14;
+
+export function innerZone(zone, inset = INSET) {
+  return { x: zone.x + inset, y: zone.y + inset, w: zone.w - 2 * inset, h: zone.h - 2 * inset };
+}
+
+/**
+ * Fenêtre d'une key « Pattern » (motif rectangulaire, sans mise à l'échelle) dans `zone`.
+ * La position est donnée en fraction de l'écran ; Size et Symmetry sont des valeurs de
+ * départ à affiner en visant le cadre vert (la correspondance exacte dépend du firmware).
+ */
+export function patternBox(zone, stage = STAGE) {
+  const inner = innerZone(zone);
+  const w = inner.w / stage.w;
+  const h = inner.h / stage.h;
+  const centerX = (inner.x + inner.w / 2) / stage.w;
+  const centerY = (inner.y + inner.h / 2) / stage.h;
+  return {
+    widthPct: round2(w * 100),
+    heightPct: round2(h * 100),
+    centerX: Math.round(centerX * 1000) / 1000,
+    centerYFromTop: Math.round(centerY * 1000) / 1000,
+    centerYFromBottom: Math.round((1 - centerY) * 1000) / 1000,
+    sizePct: round2(Math.max(w, h) * 100),
+    symmetryPct: round2((Math.min(w, h) / Math.max(w, h)) * 100),
+    px: { x: inner.x, y: inner.y, w: inner.w, h: inner.h },
+  };
+}
+
 // Le DVE de l'ATEM place le centre de l'image sur une grille de 32 × 18 unités
 // (X de −16 à +16, Y de −9 à +9, Y positif vers le haut).
 const UNITS = { x: 32, y: 18 };

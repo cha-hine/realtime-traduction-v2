@@ -1,6 +1,6 @@
-import { test } from "node:test";
+﻿import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ZONES, STAGE, atemBox } from "../public/js/shared/studio.js";
+import { ZONES, STAGE, INSET, innerZone, atemBox, patternBox } from "../public/js/shared/studio.js";
 
 test("une zone plein écran donne taille 100 %, position 0/0, aucun recadrage", () => {
   const box = atemBox({ x: 0, y: 0, w: STAGE.w, h: STAGE.h });
@@ -42,4 +42,27 @@ test("les zones ne se chevauchent pas et restent dans la scène", () => {
       assert.ok(separes, `${a.label} et ${b.label} se chevauchent`);
     }
   }
+});
+
+test("la zone intérieure laisse la marge du cadre vert de chaque côté", () => {
+  const z = innerZone(ZONES.diapo);
+  assert.equal(z.x, ZONES.diapo.x + INSET);
+  assert.equal(z.w, ZONES.diapo.w - 2 * INSET);
+  assert.equal(z.h, ZONES.diapo.h - 2 * INSET);
+});
+
+test("diapo dans la zone intérieure : taille 71,04 %, centre inchangé", () => {
+  const box = atemBox(innerZone(ZONES.diapo), "fit");
+  assert.equal(box.sizePct, 71.04);
+  assert.equal(box.x, -4.13);
+  assert.equal(box.y, 1.68);
+});
+
+test("fenêtre pattern de la caméra : à droite, plus haute que large", () => {
+  const p = patternBox(ZONES.camera);
+  assert.ok(p.centerX > 0.8 && p.centerX < 0.9);
+  assert.ok(Math.abs(p.centerYFromTop + p.centerYFromBottom - 1) < 0.002);
+  assert.ok(p.heightPct > p.widthPct);
+  assert.equal(p.sizePct, p.heightPct);
+  assert.equal(p.px.w, ZONES.camera.w - 2 * INSET);
 });

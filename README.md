@@ -1,4 +1,4 @@
-# Traduction temps réel — Majlis & séminaires → Français
+﻿# Traduction temps réel — Majlis & séminaires → Français
 
 Sous-titrage en direct, façon prompteur, d'un orateur qui parle **gujarati khoja, ourdou, hindi ou arabe** :
 la traduction française s'affiche à l'écran au fur et à mesure qu'il parle.
@@ -135,12 +135,11 @@ Variante en **mode beige**, mise en page **inversée** et traduction **en pleine
 ⚙ → **Mise en page → Studio** (ou ouvrir `http://localhost:3000/prompteur.html?layout=studio`) affiche la scène de
 `layout-aksis.jpeg` : diapo en haut à gauche, caméra à droite, bandeau de traduction en bas, cadres verts, fond noir.
 
-Prévu pour **plusieurs appareils** : ce PC ne sort que le bandeau, les cadres et les étiquettes ; le noir est rendu transparent
-par une key Luma sur l'ATEM, et la diapo (autre PC) et la caméra sont incrustées dessous. La page
-**http://localhost:3000/atem.html** (lien « Réglages ATEM » dans le panneau) donne, pour votre mélangeur
-(Production Studio 4K, Constellation HD, Mini Extreme ISO), les valeurs à saisir : Size, X, Y, recadrage pour la diapo et
-la caméra, réglages de la key Luma pour la traduction, ordre des couches.
-
+Prévu pour **plusieurs appareils** : ce PC est la **source de fond** de l'ATEM (Preview, puis Program) : cadres, étiquettes et bandeau de
+traduction. La diapo (autre PC) s'incruste dans son cadre par une key **DVE**, et la caméra par une key **Pattern**
+(le DVE n'est utilisable qu'une fois). La page **http://localhost:3000/atem.html** (lien « Réglages ATEM » dans le panneau)
+donne, pour votre mélangeur (Production Studio 4K, Constellation HD, Mini Extreme ISO), les valeurs à saisir : Size, X, Y pour la
+diapo, position et fenêtre pour la caméra, et l'ordre des couches.
 ---
 
 ## 5. Le panneau de commandes

@@ -1,4 +1,4 @@
-﻿import { STAGE, ZONES, atemBox } from "./shared/studio.js";
+﻿import { STAGE, ZONES, INSET, innerZone, atemBox, patternBox } from "./shared/studio.js";
 
 /**
  * Particularités de chaque mélangeur. Les valeurs d'incrustation (%, unités du DVE)
@@ -57,11 +57,13 @@ function card(host, tag, title, intro, ...blocks) {
   );
 }
 
-function dveRows(zoneKey, mode, stage, keyType) {
-  const zone = ZONES[zoneKey];
+function dveRows(zoneKey, mode, stage) {
+  const zone = innerZone(ZONES[zoneKey]);
   const box = atemBox(zone, mode, stage);
+  const scale = (v, axis) => Math.round((v / STAGE[axis]) * stage[axis]);
   const rows = [
-    ["Type", keyType],
+    ["Type de key", "DVE"],
+    ["Source (Fill)", "PC Diapo"],
     ["Size", `${fmt(box.sizePct)} %`],
     ["Position X", `${signed(box.x)}`],
     ["Position Y", `${signed(box.y)}  (positif = vers le haut)`],
@@ -72,22 +74,41 @@ function dveRows(zoneKey, mode, stage, keyType) {
   if (box.cropTopBottomPct > 0) {
     rows.push(["Recadrage haut et bas", `${fmt(box.cropTopBottomPct)} % de l'image, chaque côté`]);
   }
-  rows.push(["Bordure", "désactivée (le cadre vert vient du PC Traduction)"]);
-  const px = (v) => Math.round((v / STAGE.w) * stage.w);
-  rows.push([
-    "Zone à l'écran",
-    `${Math.round((box.visiblePx.w / STAGE.w) * stage.w)} × ${Math.round((box.visiblePx.h / STAGE.h) * stage.h)} px, à ${px(zone.x)}, ${Math.round((zone.y / STAGE.h) * stage.h)}`,
-  ]);
-  return { rows, box };
+  rows.push(
+    ["Bordure (Border)", "désactivée"],
+    ["Rotation / Ombre", "aucune"],
+    [
+      "Image à l'écran",
+      `${scale(box.visiblePx.w, "w")} × ${scale(box.visiblePx.h, "h")} px, centrée dans le cadre vert`,
+    ],
+  );
+  return rows;
 }
 
-function drawPreview(diapoMode, cameraMode) {
+function patternRows(zoneKey, stage) {
+  const p = patternBox(ZONES[zoneKey], stage);
+  const scale = (v, axis) => Math.round((v / STAGE[axis]) * stage[axis]);
+  return [
+    ["Type de key", "Pattern"],
+    ["Source (Fill)", "Caméra, plein cadre, sans réduction"],
+    ["Motif (Pattern)", "rectangle (Box)"],
+    ["Position horizontale", `${p.centerX.toFixed(3).replace(".", ",")}  (0 = gauche, 1 = droite)`],
+    ["Position verticale", `${p.centerYFromTop.toFixed(3).replace(".", ",")} depuis le haut  (${p.centerYFromBottom.toFixed(3).replace(".", ",")} si votre ATEM compte depuis le bas)`],
+    ["Size (départ)", `${fmt(p.sizePct)} %`],
+    ["Symmetry (départ)", `${fmt(p.symmetryPct)} %`],
+    ["Softness", "0 %"],
+    ["Invert", "désactivé"],
+    ["Bordure", "désactivée"],
+    ["Fenêtre visée", `${fmt(p.widthPct)} % × ${fmt(p.heightPct)} % de l'écran = ${scale(p.px.w, "w")} × ${scale(p.px.h, "h")} px`],
+  ];
+}
+function drawPreview() {
   const preview = $("preview");
   const pct = (v, total) => `${(v / total) * 100}%`;
   const labels = {
-    diapo: ["PC Diapo", diapoMode === "fit" ? "image entière" : "recadrée"],
-    camera: ["Caméra", cameraMode === "fill" ? "recadrée" : "image entière"],
-    traduction: ["PC Traduction", "bandeau de texte"],
+    diapo: ["PC Diapo", "DVE"],
+    camera: ["Caméra", "key Pattern"],
+    traduction: ["PC Traduction", "source de fond"],
   };
   preview.replaceChildren(
     ...Object.entries(ZONES).map(([key, z]) =>
@@ -115,9 +136,8 @@ function render() {
   const uhd = format.startsWith("2160");
   const stage = uhd ? { w: 3840, h: 2160 } : { w: 1920, h: 1080 };
   const diapoMode = $("diapoMode").value;
-  const cameraMode = $("cameraMode").value;
 
-  drawPreview(diapoMode, cameraMode);
+  drawPreview();
   $("previewNote").textContent = `Sortie ${stage.w}×${stage.h} (${format}). Le cadre vert et les étiquettes sont dessinés par le PC Traduction.`;
 
   card(
@@ -135,54 +155,52 @@ function render() {
   card(
     $("cardTraduction"),
     "PC Traduction",
-    "Bandeau de traduction, cadres et étiquettes",
-    "Ce PC affiche la page Studio : fond noir, cadres verts, textes. Le noir devient transparent grâce à une key de luminance.",
-    list(
-      [
-        "Sur le PC : ouvrir http://<adresse-du-PC>:3000/prompteur.html?layout=studio, plein écran (F11), sortie 1920×1080.",
-        "Le mode Studio est aussi activable par ⚙ → Mise en page → Studio.",
-      ],
-    ),
-    table([
-      ["Type de key", "Luma"],
-      ["Source Fill / Key", "la même entrée (PC Traduction)"],
-      ["Pre Multiplied Key", "activé"],
-      ["Clip", "≈ 5 %"],
-      ["Gain", "≈ 100 %"],
-      ["Position / taille", "aucune (plein cadre, pas de DVE)"],
+    "Source de fond (Preview, puis Program)",
+    "Ce PC affiche la page Studio : fond noir, cadres verts, textes. C'est l'image de départ : la diapo et la caméra viennent s'incruster dans les cadres vides.",
+    list([
+      "Sur le PC : ouvrir http://<adresse-du-PC>:3000/prompteur.html?layout=studio, plein écran (F11), sortie 1920×1080.",
+      "Le mode Studio est aussi activable par ⚙ → Mise en page → Studio.",
     ]),
-    el("p", { className: "muted", textContent: "Clip et Gain : à ajuster à l'œil pour que le texte soit plein et le fond totalement transparent (pas de halo gris autour du texte)." }),
+    table([
+      ["Rôle sur l'ATEM", "source en Preview, puis Program (bus Program/Preview)"],
+      ["Key", "aucune : pas de Luma, pas de DVE"],
+    ]),
   );
 
-  // Un seul DVE utilisable à la fois : diapo et caméra passent par SuperSource (une boîte chacune).
-  const diapo = dveRows("diapo", diapoMode, stage, "SuperSource, boîte 1");
   card(
     $("cardDiapo"),
     "PC Diapo",
-    "Diapositives",
-    "Le PC Diapo sort ses diapos en plein écran 16:9 ; l'ATEM les réduit dans la zone du haut à gauche.",
-    table(diapo.rows),
+    "Diapositives : key DVE",
+    "Le PC Diapo sort ses diapos en plein écran 16:9 ; le DVE les réduit dans le cadre du haut à gauche.",
+    table(dveRows("diapo", diapoMode, stage)),
   );
 
-  const cam = dveRows("camera", cameraMode, stage, "SuperSource, boîte 2");
   card(
     $("cardCamera"),
     "Caméra",
-    "Image de l'orateur",
-    "Caméra plein cadre 16:9 ; l'ATEM la réduit et la recadre dans la colonne de droite.",
-    table(cam.rows),
+    "Image de l'orateur : key Pattern",
+    "La key Pattern découpe une fenêtre rectangulaire dans l'image de la caméra, sans la réduire (le DVE est déjà pris par la diapo). La caméra doit donc être cadrée pour que l'orateur se trouve dans la partie droite de l'image.",
+    table(patternRows("camera", stage)),
+    el("p", {
+      className: "muted",
+      textContent:
+        "Size et Symmetry dépendent de la façon dont l'ATEM dessine le motif : ce sont des valeurs de départ. Réglez-les en visant le cadre vert de la zone Caméra visible dans la Preview : la fenêtre doit toucher le cadre sans le recouvrir (marge de " + INSET + " px).",
+    }),
   );
 
   card(
     $("cardOrder"),
     "Couches",
-    "Ordre des couches (du fond vers le dessus)",
-    "Ces mélangeurs n'ont qu'un DVE utilisable à la fois : on utilise SuperSource (boîtes avec Size, X, Y et recadrage) pour la diapo et la caméra.",
+    "Montage",
+    null,
     list(
       [
-        "Fond : SuperSource (boîte 1 = PC Diapo, boîte 2 = Caméra), fond de SuperSource noir.",
-        "Key Luma (upstream ou downstream, au-dessus de tout) : PC Traduction.",
-        "À vérifier sur votre appareil : la présence de SuperSource dépend du modèle. S'il manque, un seul des deux (diapo ou caméra) peut être réduit par le DVE ; dites-le-moi, on adaptera (par exemple la caméra affichée par le PC Traduction).",
+        "Preview, puis Program : PC Traduction (fond).",
+        "Upstream key (DVE) : PC Diapo.",
+        "Upstream key (Pattern) : Caméra. Elle est indépendante du DVE ; la diapo et la caméra ne se chevauchent pas, leur ordre n'importe pas.",
+        "Allumer les deux keys « On Air » (ou les mettre dans la transition) pour qu'elles apparaissent au Program.",
+        "Il faut deux upstream keyers (un DVE, un Pattern) : vérifiez ce que propose votre ATEM.",
+        "Les étiquettes « Diapo » et « Caméra » du PC Traduction sont recouvertes par les images incrustées ; le cadre vert reste visible.",
         "Enregistrer le résultat comme Macro pour le retrouver d'un événement à l'autre.",
       ],
       "ol",
@@ -203,9 +221,8 @@ modelSelect.addEventListener("change", () => {
   fillFormats();
   render();
 });
-["formatSelect", "diapoMode", "cameraMode"].forEach((id) => $(id).addEventListener("change", render));
+["formatSelect", "diapoMode"].forEach((id) => $(id).addEventListener("change", render));
 
 fillFormats();
 $("diapoMode").value = ZONES.diapo.mode;
-$("cameraMode").value = ZONES.camera.mode;
 render();
